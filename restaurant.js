@@ -58,7 +58,7 @@
                trashStart: 10, trashChance: 0.3, trashMax: 25, bagHolds: 6,
                bin: { x: 11.25, z: -15.3, r: 0.26, h: 0.78 }, bagHome: { x: 10.75, z: -14.75 },
                windowCells: [16, 10], windowDone: 0.97, windowStart: 0.7, windowDaily: 0.25, wipeR: 0.14,
-               reach: 2.4, tileTime: 3, tileCovers: 10, layRow: 0.55,   // (layRow: seconds of holding for each row of boards or floor tiles)   // (tileTime: seconds of holding for a whole panel, row by row)
+               reach: 2.4, tileTime: 3, tileCovers: 10, layRow: 0.55, floorSquare: 20,   // (layRow: seconds of holding for each row of boards or floor tiles; floorSquare: euros a square, picked on the tablet)   // (tileTime: seconds of holding for a whole panel, row by row)
                dirt: { grime: 0.5, trash: 0.5, window: 1 } },   // (how much each takes off "clean", like a floor stain = 1)
     // throwing what is held with the mouse button (docs/carry-system/SPEZIFIKATION.md)
     carry: { throwKinds: ['potato', 'carrot', 'onion', 'sausage', 'bowl', 'dirty'],   // (whole or cut)
@@ -752,6 +752,16 @@
         case 'paint':      // a panel the roller has covered all over: arg = the panel's id
           if (!it || it.kind !== 'roller' || !it.color || !surfaceOf('panels', arg) || !ctx.panelShown(surfaceOf('panels', arg)) || (state.decor.walls[arg] || 'cream') === it.color) return false;
           state.decor.walls[arg] = it.color; return true;
+        case 'pickFloor':  // a floor chosen on the tablet: arg = its key ('planks', 'checker', ...); the mallet into his hands
+          var fl = lookItem('floor', arg), mal = state.items[state.tools.mallet];
+          if (!fl || !mal || (it && it !== mal)) return false;
+          state.floorPick = arg;
+          if (!it){ mal.at = 'hand'; state.carry = mal.id; }
+          return true;
+        case 'layPaid':    // a floor square laid with the mallet in the floor picked on the tablet: arg = square id; it costs RULES.restore.floorSquare
+          var sqp = surfaceOf('squares', arg), fk = state.floorPick, price = RULES.restore.floorSquare;
+          if (!it || it.kind !== 'mallet' || !fk || !sqp || !ctx.squareShown(sqp) || (state.decor.floor[arg] || 'tiles') === fk || state.money < price) return false;
+          state.decor.floor[arg] = fk; state.money -= price; day.spent += price; return true;
         case 'lay':        // a floor square laid with the mallet, the boards from a pack nearby: arg = { id, pack }
           var pk = arg && state.items[arg.pack], sq = arg && surfaceOf('squares', arg.id);
           if (!it || it.kind !== 'mallet' || !pk || pk.kind !== 'boards' || pk.at === 'hand' || !(pk.left > 0) || !sq || !ctx.squareShown(sq) || (state.decor.floor[arg.id] || 'tiles') === pk.floor) return false;
@@ -2349,8 +2359,8 @@
       var me = ctx.getChef().position, cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2;
       // the rows run across the way he looks at the square; the first one at its far side
       var dx = cx - me.x, dz = cz - me.z, axis = Math.abs(dx) > Math.abs(dz) ? 'x' : 'z', sign = (axis === 'x' ? dx : dz) > 0 ? 1 : -1;
-      laying = { q: q, pack: pack.id, kind: pack.floor, before: state.decor.floor[q.id] || 'tiles', axis: axis, sign: sign, rows: 0, h: 1, armed: true, cool: 0.2, x: 0.5, from: V(me.x, 0, me.z), fresh: -1 };
-      ctx.surfaces.boards(q.id, pack.floor, []);
+      laying = { q: q, pack: pack ? pack.id : null, kind: pack ? pack.floor : state.floorPick, before: state.decor.floor[q.id] || 'tiles', axis: axis, sign: sign, rows: 0, h: 1, armed: true, cool: 0.2, x: 0.5, from: V(me.x, 0, me.z), fresh: -1 };
+      ctx.surfaces.boards(q.id, laying.kind, []);
     }
     function stopLaying(){
       if (!laying) return;
@@ -2377,8 +2387,9 @@
       knockSound();
       ctx.surfaces.boards(L.q.id, L.kind, [rowRect(L, L.rows)]);
       if (L.rows >= FLOOR_ROWS){
-        var ok = act('lay', { id: L.q.id, pack: L.pack });
-        if (ok) say('Done \u2013 ' + lookItem('floor', L.kind).name.toLowerCase() + ' laid');
+        var ok = L.pack !== null ? act('lay', { id: L.q.id, pack: L.pack }) : act('layPaid', L.q.id);
+        if (ok) say('Done \u2013 ' + lookItem('floor', L.kind).name.toLowerCase() + ' laid' + (L.pack === null ? ' (' + RULES.restore.floorSquare + ' \u20ac)' : ''));
+        else say('That did not work \u2013 not enough money?');
         ctx.surfaces.boards(L.q.id, L.kind, []);
         laying = null;
       }
@@ -2546,7 +2557,7 @@
         }
       }
       if (laying){
-        if (!it || it.kind !== 'mallet' || !state.items[laying.pack] || Math.hypot(me.x - laying.from.x, me.z - laying.from.z) > 0.35) stopLaying();   // (he walked off)
+        if (!it || it.kind !== 'mallet' || (laying.pack !== null && !state.items[laying.pack]) || Math.hypot(me.x - laying.from.x, me.z - laying.from.z) > 0.35) stopLaying();   // (he walked off)
         else if ((laying.t = (laying.t || 0) + dt) >= RULES.restore.layRow){ laying.t = 0; handSwing = 0.3; knock(); }   // (a row each time, the mallet in hand knocks)
       }
     }
@@ -2824,10 +2835,15 @@
       if (it && it.kind === 'mallet'){
         var sq = lookedAt('floor', 3.2);
         if (sq){
-          var have = state.decor.floor[sq.id] || 'tiles', pack = nearest('boards', me3.position, function(o){ return o.left > 0 && o.floor !== have; }, 3.2);
+          var have = state.decor.floor[sq.id] || 'tiles', pack = nearest('boards', me3.position, function(o){ return o.left > 0 && o.floor !== have; }, 3.2), pick = state.floorPick, cost = RULES.restore.floorSquare;
           var dSq = Math.hypot(Math.max(sq.x0 - me3.position.x, 0, me3.position.x - sq.x1), Math.max(sq.z0 - me3.position.z, 0, me3.position.z - sq.z1));   // (from the square's edge)
-          var ll = !pack ? (nearest('boards', me3.position, null, 3.2) ? 'This square has that floor already' : 'Put a pack of flooring down beside you') : dSq > 1.9 ? 'Go closer to the square' : null;
-          add(ll ? { pos: me3.position, reach: 9, key: 'LMB', bias: 4, label: ll } : { pos: me3.position, reach: 9, key: 'LMB', bias: -1, label: 'Hold: lay ' + lookItem('floor', pack.floor).name.toLowerCase() + ' here', use: function(){ startLaying(sq, pack); } });
+          var ll = pack ? (dSq > 1.9 ? 'Go closer to the square' : null)
+                 : !pick ? 'Choose a floor on the tablet first (Tab)'
+                 : pick === have ? 'This square has that floor already'
+                 : state.money < cost ? 'Not enough money \u2013 a square costs ' + cost + ' \u20ac'
+                 : dSq > 1.9 ? 'Go closer to the square' : null;
+          var kindNow = pack ? pack.floor : pick;
+          add(ll ? { pos: me3.position, reach: 9, key: 'LMB', bias: 4, label: ll } : { pos: me3.position, reach: 9, key: 'LMB', bias: -1, label: 'Hold: lay ' + lookItem('floor', kindNow).name.toLowerCase() + ' here' + (pack ? '' : ' (' + cost + ' \u20ac)'), use: function(){ startLaying(sq, pack); } });
         }
       }
       // furniture that stands somewhere: it can be moved
@@ -3899,7 +3915,8 @@
       if (laying) sq = laying.q;
       else if (!p && !hold && !pc && it && it.kind === 'mallet'){
         var s2 = lookedAt('floor', 3.2), me4 = ctx.getChef().position;
-        if (s2 && nearest('boards', me4, function(o){ return o.left > 0 && o.floor !== (state.decor.floor[s2.id] || 'tiles'); }, 3.2)) sq = s2;
+        var have4 = s2 && (state.decor.floor[s2.id] || 'tiles');
+        if (s2 && (nearest('boards', me4, function(o){ return o.left > 0 && o.floor !== have4; }, 3.2) || (state.floorPick && state.floorPick !== have4 && state.money >= RULES.restore.floorSquare))) sq = s2;
       }
       if (sq){ p = null; hex = 'floor'; }
       var key = sq ? 'sq' + sq.id : p && hex ? p.id + hex : null;
@@ -4390,11 +4407,11 @@
           LOOK[part].forEach(function(t){
             var id = part + ':' + t.key;
             var pic = t.swatch ? '<i class="swatch" style="background:' + t.swatch + '"></i>' : '<i class="swatch" style="background:#3a2414 url(' + t.img + ') center/120px"></i>';
-            items += card(pic, t.name + (part === 'wall' ? ' paint' : ''), t.price,
-              part === 'wall' ? 'A bucket with a roller, for ' + PAINT_COVERS + ' wall panels. Paint them one by one.' : part === 'tile' ? 'A pack of ' + RULES.restore.tileCovers + ' tiles: one covers a wall panel. Put the pack down near the wall, then hold the left mouse button at the wall.' : 'A pack for ' + FLOOR_COVERS + ' squares of floor. Lay them one by one.',
-              buyBtn('buylook:' + id, t.price));
+            items += card(pic, t.name + (part === 'wall' ? ' paint' : ''), part === 'floor' ? RULES.restore.floorSquare : t.price,
+              part === 'wall' ? 'A bucket with a roller, for ' + PAINT_COVERS + ' wall panels. Paint them one by one.' : part === 'tile' ? 'A pack of ' + RULES.restore.tileCovers + ' tiles: one covers a wall panel. Put the pack down near the wall, then hold the left mouse button at the wall.' : 'Choose it, and the mallet is in your hand: hold the left mouse button at a square of floor. Each square costs ' + RULES.restore.floorSquare + ' \u20ac.',
+              part === 'floor' ? (state.floorPick === t.key ? '<span class="tag here">Chosen</span> ' : '') + '<button class="primary small-btn" data-do="pickfloor:' + t.key + '">' + (state.floorPick === t.key ? 'Mallet' : 'Choose') + '</button>' : buyBtn('buylook:' + id, t.price));
           });
-          items += '<p class="muted small" style="color:#ead9b8">' + (pc.tablet ? 'Bought on the tablet, it stands in front of you at once.' : 'Delivered to the storeroom like supplies. Carry it to the dining room and put it down there (F).') + ' Paint with the roller from the storeroom: dip it in the bucket (E), then hold the left mouse button at a wall and move the mouse. Lay boards with the rubber mallet: look at a square beside the pack, left mouse button, mouse up and down to knock.</p>';
+          items += '<p class="muted small" style="color:#ead9b8">' + (pc.tablet ? 'Bought on the tablet, it stands in front of you at once.' : 'Delivered to the storeroom like supplies. Carry it to the dining room and put it down there (F).') + ' Paint with the roller from the storeroom: dip it in the bucket (E), then hold the left mouse button at a wall piece. Floors: choose one, the mallet is in your hand at once – hold the left mouse button at a square of floor.</p>';
         }
         var placedN = state.furniture.filter(function(f){ return f.placed; }).length;
         var info = '<div class="card note"><h4>The restaurant</h4>' +
@@ -4470,6 +4487,12 @@
       else if (p[0] === 'furniture'){
         var ft = furnitureItem(k);
         if (ft && act('buyFurniture', k)){ pc.said = [ft.name + ' \u2013 bought! Get up and place it.', 'ok']; saveNow(false); }
+        else pc.said = ['This is not possible.', 'warn'];
+      }
+      else if (p[0] === 'pickfloor'){
+        var pf = lookItem('floor', k), mine = carried();
+        if (pf && mine && mine.kind !== 'mallet') pc.said = ['Put down what you are carrying first.', 'warn'];
+        else if (pf && act('pickFloor', k)){ say(pf.name + ' \u2013 hold the left mouse button at a square (' + RULES.restore.floorSquare + ' \u20ac each)', 5); saveNow(false); if (pc.tablet) closePC(); else drawPC(); return; }
         else pc.said = ['This is not possible.', 'warn'];
       }
       else if (p[0] === 'buylook' && pc.tablet){

@@ -181,7 +181,9 @@ Beim Start erscheint der Titelbildschirm (Bild und Musik „Order Up!“ von der
     im Bild; es wackelt beim Gehen, das Tuch wischt im Kreis, der Sack schwingt, wenn Müll hineinkommt.
     Das Wandstück bzw. Bodenfeld, das man gerade ansieht, hat einen dünnen hellen Rahmen. Boden genauso: mit dem
     Gummihammer die linke Maustaste an einem Feld halten (Paket daneben), die Reihen kommen von selbst (gut 3 Sekunden),
-    der Hammer in der Hand klopft bei jeder Reihe; kein Knien und kein Klopfen mit der Maus mehr. Auch Küche und Lager; Bodenfliesen (Schachbrett, Terrakotta, Weiß).
+    der Hammer in der Hand klopft bei jeder Reihe; kein Knien und kein Klopfen mit der Maus mehr.
+    Böden werden nicht mehr als Paket bestellt: am Tablet unter „Floors“ einen Boden wählen („Choose“), dann hat
+    man sofort den Gummihammer in der Hand und verlegt Feld für Feld; jedes fertige Feld kostet 20 €. Auch Küche und Lager; Bodenfliesen (Schachbrett, Terrakotta, Weiß).
     Die folgende alte Beschreibung gilt nur noch fürs Eintauchen:
   - Streichen: Die Rolle wird mit E in den Eimer getaucht (sie färbt sich), dann mit gedrückter
     linker Maustaste an der Wand mit der Maus hoch, runter und zur Seite geführt. Wo sie war, ist
