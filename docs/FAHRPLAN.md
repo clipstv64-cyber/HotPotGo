@@ -173,9 +173,12 @@ Beim Start erscheint der Titelbildschirm (Bild und Musik „Order Up!“ von der
   der Boden in Felder. Farbe und Dielen kommen als Lieferung ins Lager (höchstens vier auf einmal),
   man trägt sie in den Gastraum und stellt sie auf den Boden (F). Werkzeug liegt im Lager neben der
   Tür: die Farbrolle an der Wand, der Gummihammer davor.
-  - **Geändert 27.11.2026 (wie House Flipper 2):** Mit der Rolle zwei Ecken auf der Wand anklicken (Bereich), dann
-    linke Maustaste halten und mit dem Blick über den Bereich fahren; R/Mausrad: kleine oder große Rolle; F löscht den
-    Bereich; Teilflächen bleiben gespeichert. Auch Küche und Lager; Bodenfliesen (Schachbrett, Terrakotta, Weiß).
+  - **Geändert 27.11.2026 (wie House Flipper 1, auf Wunsch statt House Flipper 2):** Mit der getauchten Rolle die linke
+    Maustaste an einem Wandstück halten: die Rolle fährt Bahn für Bahn darüber (eine Spalte hoch, die nächste runter), bis
+    das ganze Wandstück gestrichen ist; loslassen hält an, Teilflächen bleiben gespeichert; R/Mausrad: große Rolle (schneller).
+    Fliesen genauso: linke Maustaste halten, die Fliesen wachsen Reihe für Reihe vom Boden nach oben (3 Sekunden), zu früh
+    loslassen nimmt sie wieder ab. Das Werkzeug in der Hand (Rolle, Tuch, Müllsack, Gummihammer) sieht man groß unten rechts
+    im Bild; es wackelt beim Gehen, das Tuch wischt im Kreis, der Sack schwingt, wenn Müll hineinkommt. Auch Küche und Lager; Bodenfliesen (Schachbrett, Terrakotta, Weiß).
     Die folgende alte Beschreibung gilt nur noch fürs Eintauchen:
   - Streichen: Die Rolle wird mit E in den Eimer getaucht (sie färbt sich), dann mit gedrückter
     linker Maustaste an der Wand mit der Maus hoch, runter und zur Seite geführt. Wo sie war, ist

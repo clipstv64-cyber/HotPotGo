@@ -25,9 +25,9 @@
   "body": "R.debugMoney(500); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); var said=R.debugTabletDo('buylook:wall:sage'); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); var ids=R.debugIds('paint'); res(ID, said && said[1]==='ok' && ids.length===1, {said:said, ids:ids});"
  },
  {
-  "id": "RS-2.1 Fliesen: Paket per Tablet, LMB halten an der Wand fliest ein Wandstück (10 → 9)",
+  "id": "RS-2.1 Fliesen: Paket per Tablet, LMB halten fliest das Wandstück Reihe für Reihe (10 → 9)",
   "view": "__hotpotView(-3,-7.5,0,0)",
-  "body": "R.debugMoney(500); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); var said=R.debugTabletDo('buylook:tile:white'); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); RUN(0.1); var pid=R.debugAimPanel(); var lbl=R.debugFocus('HOLD'); var u=R.debugUse('HOLD'); RUN(0.1); var p=R.debugPanel(pid); res(ID, /Tile this wall panel \\(10 left\\)/.test(lbl||'') && u && p && p.decor==='tile:white' && p.visible && p.map, {said:said, panel:pid, label:lbl, p:p});"
+  "body": "R.debugMoney(500); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); var said=R.debugTabletDo('buylook:tile:white'); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); RUN(0.1); var pid=R.debugAimPanel(); var lbl=R.debugFocus('LMB'); var u=R.debugUse('LMB'); RUN(1.5); var mid=R.debugTiling(); RUN(1.7); var p=R.debugPanel(pid); res(ID, (lbl||'').indexOf('Hold: tile this wall piece (10 left)')===0 && u && mid && mid.rows>3 && mid.rows<16 && p && p.decor==='tile:white' && p.visible && p.map, {said:said, panel:pid, label:lbl, halb:mid, p:p});"
  },
  {
   "id": "RS-2.2 Über Fliesen streichen ist erlaubt (wie HF2)",
@@ -100,14 +100,14 @@
   "body": "var o=R.debugOldSave(); res(ID, !!o && o.restored===true && o.grime===0 && o.trash===0 && o.windows.every(function(x){return x;}) && o.bag, o);"
  },
  {
-  "id": "RS-9.1 Streichen HF2: zwei Klicks markieren den Bereich, Halten malt nur darin",
+  "id": "RS-9.1 Streichen HF1: Halten streicht das ganze Wandstück Bahn für Bahn",
   "view": "__hotpotView(-3,-7.5,0,0)",
-  "body": "R.debugTakeTool('roller'); R.debugRoller('blue'); RUN(0.05); var l1=R.debugFocus('LMB'); R.debugUse('LMB'); var z=R.debugZoneSecond(0.9,-0.9); RUN(0.05); var l2=R.debugFocus('LMB'); R.debugUse('LMB'); RUN(0.2); var pid=R.debugAimPanel(); var p=R.debugPart(pid); R.debugLetGo(); res(ID, /corner of the area/.test(l1||'') && !!z && /Hold: paint the marked area/.test(l2||'') && p && p.on>0 && p.outside===0, {erst:l1, zone:z, dann:l2, part:p});"
+  "body": "R.debugTakeTool('roller'); R.debugRoller('blue'); RUN(0.05); var l1=R.debugFocus('LMB'); R.debugUse('LMB'); RUN(0.5); var pid=R.debugAimPanel(); var p=R.debugPart(pid); RUN(0.5); var p2=R.debugPart(pid); R.debugLetGo(); res(ID, /Hold: paint this wall piece/.test(l1||'') && p && p.on>=15 && p2 && p2.on>p.on+10, {label:l1, nach05:p, nach1:p2});"
  },
  {
-  "id": "RS-9.2 Große Rolle (R / Mausrad) malt 3×3 statt 1",
+  "id": "RS-9.2 Große Rolle (R / Mausrad) streicht schneller",
   "view": "__hotpotView(-3,-7.5,0,0)",
-  "body": "R.debugTakeTool('roller'); R.debugRoller('terracotta'); RUN(0.05); R.debugZoneAround(0.8); R.debugUse('LMB'); RUN(0.05); var pid=R.debugAimPanel(); var small=(R.debugPart(pid)||{on:0}).on; R.debugLetGo(); R.debugRoller('cream'); window.dispatchEvent(new KeyboardEvent('keydown',{key:'r'})); var big=R.debugRollerBig(); RUN(0.05); R.debugUse('LMB'); RUN(0.05); var bigOn=(R.debugPart(pid)||{on:0}).on; R.debugLetGo(); res(ID, big===true && small>=1 && small<=4 && bigOn>=9 && bigOn<=16, {klein:small, gross:bigOn});"
+  "body": "R.debugTakeTool('roller'); R.debugRoller('terracotta'); RUN(0.05); R.debugUse('LMB'); RUN(0.5); var pid=R.debugAimPanel(); var small=(R.debugPart(pid)||{on:0}).on; R.debugLetGo(); R.debugRoller('cream'); window.dispatchEvent(new KeyboardEvent('keydown',{key:'r'})); var big=R.debugRollerBig(); RUN(0.05); R.debugUse('LMB'); RUN(0.5); var bigOn=(R.debugPart(pid)||{on:0}).on; R.debugLetGo(); window.dispatchEvent(new KeyboardEvent('keydown',{key:'r'})); res(ID, big===true && small>=10 && bigOn>=small*2, {klein:small, gross:bigOn});"
  },
  {
   "id": "RS-9.3 Ganzes Wandstück gestrichen → Farbe übernommen, Teilfläche gelöscht",
@@ -117,12 +117,12 @@
  {
   "id": "RS-9.4 Teilweise gestrichen wird gespeichert",
   "view": "__hotpotView(-3,-7.5,0,0)",
-  "body": "R.debugTakeTool('roller'); R.debugRoller('terracotta'); RUN(0.05); R.debugUse('LMB'); R.debugZoneSecond(0.6,-0.6); RUN(0.05); R.debugUse('LMB'); RUN(0.1); R.debugLetGo(); var pid=R.debugAimPanel(); var a=R.debugPart(pid); var ok=R.debugSaveLoad(); RUN(0.05); var b=R.debugPart(pid); res(ID, ok && a && b && a.on===b.on && b.color==='terracotta', {vorher:a, nachher:b});"
+  "body": "R.debugTakeTool('roller'); R.debugRoller('terracotta'); RUN(0.05); R.debugUse('LMB'); RUN(0.4); R.debugLetGo(); var pid=R.debugAimPanel(); var a=R.debugPart(pid); var ok=R.debugSaveLoad(); RUN(0.05); var b=R.debugPart(pid); res(ID, ok && a && b && a.on>0 && a.on===b.on && b.color==='terracotta', {vorher:a, nachher:b});"
  },
  {
   "id": "RS-10.1 Küche: Wand fliesen",
   "view": "__hotpotView(8.3,1.2,-Math.PI/2,0.1)",
-  "body": "var pid=R.debugAimPanel(); R.debugMoney(500); var me=__hotpotCam().chef; R.debugAct('buyLookHere',{id:'tile:mint', x:me[0]-0.6, z:me[2], rot:0}); RUN(0.05); var u=R.debugUse('HOLD'); RUN(0.05); var p=R.debugPanel(pid); res(ID, /^kit-/.test(pid||'') && u && p.decor==='tile:mint' && p.visible && p.area==='kitchen', {panel:pid, p:p});"
+  "body": "var pid=R.debugAimPanel(); R.debugMoney(500); var me=__hotpotCam().chef; R.debugAct('buyLookHere',{id:'tile:mint', x:me[0]-0.6, z:me[2], rot:0}); RUN(0.05); var u=R.debugUse('LMB'); RUN(3.2); var p=R.debugPanel(pid); res(ID, /^kit-/.test(pid||'') && u && p.decor==='tile:mint' && p.visible && p.area==='kitchen', {panel:pid, p:p});"
  },
  {
   "id": "RS-10.2 Lager: Wand streichen",
@@ -137,6 +137,6 @@
  {
   "id": "RS-10.4 Eigene Fliesentextur: Mint deutlich anders als Weiß",
   "view": "__hotpotView(-3,-7.5,0,0)",
-  "body": "R.debugMoney(500); var me=__hotpotCam().chef; R.debugAct('buyLookHere',{id:'tile:mint', x:me[0], z:me[2]-0.8, rot:0}); var pid=R.debugAimPanel(); RUN(0.05); R.debugUse('HOLD'); RUN(0.05); var m=R.debugPanel(pid); var c=parseInt(m.color,16), r=(c>>16)&255, g=(c>>8)&255, b=c&255; res(ID, m.decor==='tile:mint' && g-r>=40, {farbe:m.color});"
+  "body": "R.debugMoney(500); var me=__hotpotCam().chef; R.debugAct('buyLookHere',{id:'tile:mint', x:me[0], z:me[2]-0.8, rot:0}); var pid=R.debugAimPanel(); RUN(0.05); R.debugUse('LMB'); RUN(3.2); var m=R.debugPanel(pid); var c=parseInt(m.color,16), r=(c>>16)&255, g=(c>>8)&255, b=c&255; res(ID, m.decor==='tile:mint' && g-r>=40, {farbe:m.color});"
  }
 ]

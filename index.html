@@ -3900,6 +3900,7 @@
       camera.position.copy(cFrom); camera.lookAt(cTo);
     }
     renderer.render(scene, camera);
+    if (restaurant && restaurant.afterRender) restaurant.afterRender(renderer);   // (the tool in hand, over the room)
   }
 
   window.addEventListener('load', init);

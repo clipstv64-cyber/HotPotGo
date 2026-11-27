@@ -52,13 +52,13 @@
   var RULES = {
     // restoring the restaurant, House Flipper style (docs/restore/SPEZIFIKATION.md)
     paint: { cell: 1 / 210,        // a dip of the roller paints this many cells (each 20 x 25 cm): 1 / cell
-             small: [0.2, 0.25], big: [0.6, 0.75] },   // (the roller: small and large, like House Flipper 2)
+             rate: 40, bigRate: 90 },      // cells a second while the button is held (small roller, large roller: R)
     restore: { scrubTime: 2.5,                 // seconds of scrubbing a grime spot off with the cloth
                grimeStart: { wall: 8, floor: 5 }, grimeDaily: 2, grimeMax: 20,
                trashStart: 10, trashChance: 0.3, trashMax: 25, bagHolds: 6,
                bin: { x: 11.25, z: -15.3, r: 0.26, h: 0.78 }, bagHome: { x: 10.75, z: -14.75 },
                windowCells: [16, 10], windowDone: 0.97, windowStart: 0.7, windowDaily: 0.25, wipeR: 0.14,
-               reach: 2.4, tileTime: 1.2, tileCovers: 10,
+               reach: 2.4, tileTime: 3, tileCovers: 10,   // (tileTime: seconds of holding for a whole panel, row by row)
                dirt: { grime: 0.5, trash: 0.5, window: 1 } },   // (how much each takes off "clean", like a floor stain = 1)
     // throwing what is held with the mouse button (docs/carry-system/SPEZIFIKATION.md)
     carry: { throwKinds: ['potato', 'carrot', 'onion', 'sausage', 'bowl', 'dirty'],   // (whole or cut)
@@ -2018,7 +2018,7 @@
       if (cutting.h <= 0.03 && cutting.armed){ cutting.armed = false; chop(); }
       return true;
     }
-    window.addEventListener('mousedown', function(e){ if (e.button === 2){ if (cutting) stopCutting(); if (pouring) stopPour(); if (stirring) stopStir(); if (wiping) stopWipe(); stopRolling(); stopLaying(); dipping = null; } });
+    window.addEventListener('mousedown', function(e){ if (e.button === 2){ if (cutting) stopCutting(); if (pouring) stopPour(); if (stirring) stopStir(); if (wiping) stopWipe(); stopRolling(); stopLaying(); stopTiling(); dipping = null; } });
     // where the knife is while it is led (see knifeHold): its blade above the cut, the handle toward the chef
     function knifePose(out){
       if (!cutting || !place.board) return false;
@@ -2245,47 +2245,37 @@
     var rolling = null; // { p, look, c, y, from (where he stood), stroke (the one going on), dry }
     var dipping = null; // { t, bucket, look, f, r }
     var laying = null;  // { q, pack, look, kind, axis, sign, rows, h, armed, cool, x (along the row), f, r, from }
-    // ---- painting like House Flipper 2: an area marked on a wall (two corners), then the roller led over it with the view ----
-    var zone = null, zonePick = null, zoneLine = null, bigRoller = false;   // zone: { along, at, facing, c0, c1, y0, y1 }; zonePick: the first corner
-    function lineOf(p){ return { along: p.along, at: p.at, facing: p.facing }; }
-    function sameLine(a, p){ return a.along === p.along && Math.abs(a.at - p.at) < 1e-3 && a.facing === p.facing; }
-    function setZone(p, c, y){
-      var a = zonePick, y0 = (p.y0 || 0);
-      zone = lineOf(p); zone.c0 = Math.min(a.c, c); zone.c1 = Math.max(a.c, c); zone.y0 = Math.max(y0, Math.min(a.y, y)); zone.y1 = Math.min(ctx.wallHeight, Math.max(a.y, y));
-      if (zone.c1 - zone.c0 < 0.2){ zone.c0 -= 0.1; zone.c1 += 0.1; } if (zone.y1 - zone.y0 < 0.25){ zone.y0 -= 0.125; zone.y1 += 0.125; }
-      zonePick = null; showZone();
-    }
-    function showZone(){   // a thin frame on the wall around the marked area (and a dot at the first corner)
-      if (zoneLine){ root.remove(zoneLine); zoneLine.geometry.dispose(); zoneLine = null; }
-      var z = zone || zonePick; if (!z) return;
-      var c0 = zone ? zone.c0 : zonePick.c - 0.05, c1 = zone ? zone.c1 : zonePick.c + 0.05, y0 = zone ? zone.y0 : zonePick.y - 0.05, y1 = zone ? zone.y1 : zonePick.y + 0.05;
-      var off = z.facing * 0.02, pts = [[c0, y0], [c1, y0], [c1, y1], [c0, y1], [c0, y0]].map(function(v){ return z.along === 'x' ? V(v[0], v[1], z.at + off) : V(z.at + off, v[1], v[0]); });
-      zoneLine = new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0xfff1c4, depthTest: true })); zoneLine.renderOrder = 6; root.add(zoneLine);
-    }
+    // ---- painting like House Flipper 1: the button held at a wall panel, the roller goes over all of it, stroke by stroke ----
+    var bigRoller = false;
     function paintGrid(p){   // the panel's cells: columns of 20 cm, rows of 25 cm
       var cols = Math.max(2, Math.round((p.b - p.a) / 0.2)), rows = Math.max(2, Math.round((ctx.wallHeight - (p.y0 || 0)) / 0.25));
       return { cols: cols, rows: rows, n: cols * rows, cw: (p.b - p.a) / cols, rh: (ctx.wallHeight - (p.y0 || 0)) / rows };
     }
-    // while the button is held: the roller where the view is on the wall, inside the area; what it covers gets paint
-    function paintStep(){
-      var R = rolling, it = carried(); if (!R || !it || it.kind !== 'roller' || !zone) return;
-      var pw = lookedAt('wall'); if (!pw || !sameLine(zone, pw)) return;
-      var size = bigRoller ? RULES.paint.big : RULES.paint.small;
-      var c = clamp(hit.c, zone.c0, zone.c1), y = clamp(hit.y, zone.y0, zone.y1);
-      R.p = pw; R.c = c; R.y = y;
+    // while the button is held: the roller goes up one column of the panel and down the next, painting what it covers
+    function paintStep(dt){
+      var R = rolling, it = carried(); if (!R || !it || it.kind !== 'roller') return;
+      var p = R.p, g = paintGrid(p), y0p = p.y0 || 0;
       if (!(it.load > 0)){ if (!R.dry){ R.dry = true; say('The roller is dry \u2013 dip it in the paint again'); } return; }
-      var a = c - size[0] / 2, b = c + size[0] / 2, lo = y - size[1] / 2, hi = y + size[1] / 2;
-      ctx.surfaces.panels.forEach(function(p){
-        if (!sameLine(zone, p) || p.b < a || p.a > b || !ctx.panelShown(p)) return;
-        var g = paintGrid(p), y0p = p.y0 || 0, cells = [];
-        for (var i = 0; i < g.cols; i++){   // (cells the roller touches, whose middle is inside the area)
-          var x0 = p.a + i * g.cw, cx = x0 + g.cw / 2; if (x0 + g.cw <= a || x0 >= b || cx < zone.c0 - g.cw / 2 || cx > zone.c1 + g.cw / 2) continue;
-          for (var j = 0; j < g.rows; j++){ var yb = y0p + j * g.rh, cy = yb + g.rh / 2; if (yb + g.rh > lo && yb < hi && cy >= zone.y0 - g.rh / 2 && cy <= zone.y1 + g.rh / 2) cells.push(i * g.rows + j); } }
-        if (cells.length && act('paintCells', { id: p.id, cells: cells })){
-          heard('paint');
-          if (state.decor.walls[p.id] === it.color && !state.decor.part[p.id]) say('Done \u2013 a fresh coat of ' + lookItem('wall', it.color).name.toLowerCase());
+      if (state.decor.walls[p.id] === it.color && !state.decor.part[p.id]){ stopRolling(); return; }
+      var part = state.decor.part[p.id], cells = part && part.color === it.color ? part.cells : '';
+      R.acc = (R.acc || 0) + (dt || 0) * (bigRoller ? RULES.paint.bigRate : RULES.paint.rate);
+      var want = Math.floor(R.acc), next = [], last = -1;
+      for (var i = 0; i < g.cols && next.length < Math.max(1, want); i++)
+        for (var k = 0; k < g.rows && next.length < Math.max(1, want); k++){
+          var j = i % 2 ? g.rows - 1 - k : k, c = i * g.rows + j;   // (up one column, down the next)
+          if (cells.charAt(c) !== '1'){ next.push(c); last = c; }
         }
-      });
+      if (last >= 0){   // the roller is where it paints now
+        R.c = Math.max(p.a, Math.min(p.b, p.a + (Math.floor(last / g.rows) + 0.5) * g.cw));
+        R.y = clamp(y0p + (last % g.rows + 0.5) * g.rh, y0p + 0.08, ctx.wallHeight - 0.08);
+      }
+      if (want < 1 || !next.length) return;
+      R.acc -= want;
+      if (!act('paintCells', { id: p.id, cells: next })){ say('Nothing more to paint on this wall piece'); stopRolling(); return; }
+      {
+        heard('paint');
+        if (state.decor.walls[p.id] === it.color && !state.decor.part[p.id]){ say('Done \u2013 a fresh coat of ' + lookItem('wall', it.color).name.toLowerCase()); stopRolling(); }
+      }
     }
     // what is painted of a panel in part: rectangles of cells, the runs in each column joined
     var shownPart = {};
@@ -2312,10 +2302,10 @@
       return pp;
     }
     function startRolling(p){
-      var it = carried(); if (!it || it.kind !== 'roller' || rolling || !zone) return;
+      var it = carried(); if (!it || it.kind !== 'roller' || rolling) return;
       var me = ctx.getChef().position, y0 = (p.y0 || 0) + 0.08, top = ctx.wallHeight - 0.08;
       var n = wallNormal(p), look = Math.atan2(-n.x, -n.z);
-      rolling = { p: p, look: look, c: clamp(hit.c, p.a + ROLL.width / 2, p.b - ROLL.width / 2), y: clamp(hit.y, y0, top), from: V(me.x, 0, me.z), stroke: null, dry: false };
+      rolling = { p: p, look: look, c: Math.min(p.a + ROLL.width / 2, (p.a + p.b) / 2), y: y0, from: V(me.x, 0, me.z), stroke: null, dry: false, acc: 0 };
       partialOf(p, it.color);
     }
     function stopRolling(){ if (rolling){ rolling = null; } }
@@ -2548,10 +2538,9 @@
       S2.panels.forEach(function(p){ var v = state.decor.walls[p.id] || null; if (shownSurf.walls[p.id] === v) return; shownSurf.walls[p.id] = v; S2.paint(p.id, v); });
       S2.squares.forEach(function(q){ var v = state.decor.floor[q.id] || null; if (shownSurf.floor[q.id] === v) return; shownSurf.floor[q.id] = v; S2.lay(q.id, v); });
       showParts();
-      paintStep();
+      paintStep(dt);
       var chefNow = ctx.getChef(); if (!chefNow) return;
       var it = carried(), me = chefNow.position;
-      if (zone && (!it || it.kind !== 'roller') && !rolling){ zone = null; zonePick = null; showZone(); }   // (the roller put away: the marked area goes)
       if (rolling && (!it || it.kind !== 'roller' || Math.hypot(me.x - rolling.from.x, me.z - rolling.from.z) > 0.35)) stopRolling();
       if (dipping){
         var db = state.items[dipping.bucket];
@@ -2836,16 +2825,14 @@
         if (bucket && bucket.color === it.color && it.load >= 0.999) add({ pos: whereOf(bucket), reach: 1.6, key: 'E', bias: -0.5, label: 'The roller is full of paint' });
         else if (bucket) add({ pos: whereOf(bucket), reach: 1.6, key: 'E', bias: -0.5, label: 'Dip the roller in the ' + lookItem('wall', bucket.color).name.toLowerCase(), use: function(){ startDip(bucket); }, obj: see(bucket) });
         var pw = lookedAt('wall');
-        if (pw){   // (House Flipper 2: two clicks mark the area, then the roller is held and led over it)
-          var dist = fromWall(pw), hc = hit.c, hy = hit.y, inZone = zone && sameLine(zone, pw) && hc >= zone.c0 && hc <= zone.c1 && hy >= zone.y0 && hy <= zone.y1;
+        if (pw){   // (House Flipper 1: held at a wall panel, the roller goes over all of it)
+          var dist = fromWall(pw), allDone = state.decor.walls[pw.id] === it.color && !state.decor.part[pw.id];
           var lw = dist < ROLL.near ? 'Step back from the wall a little' : dist > ROLL.far ? 'Go closer to the wall' : null;
           if (lw) add({ pos: me3.position, reach: 9, key: 'LMB', bias: 4, label: lw });
-          else if (inZone) add(!(it.load > 0) ? { pos: me3.position, reach: 9, key: 'LMB', bias: 4, label: 'Dip the roller in paint first' }
-                                               : { pos: me3.position, reach: 9, key: 'LMB', bias: -1, label: 'Hold: paint the marked area (' + (bigRoller ? 'large' : 'small') + ' roller, R)', use: function(){ startRolling(pw); } });
-          else if (zonePick && sameLine(zonePick, pw)) add({ pos: me3.position, reach: 9, key: 'LMB', bias: -1, label: 'Click: the other corner of the area to paint', use: function(){ setZone(pw, hc, hy); } });
-          else add({ pos: me3.position, reach: 9, key: 'LMB', bias: -1, label: 'Click: a corner of the area to paint', use: function(){ zonePick = lineOf(pw); zonePick.c = hc; zonePick.y = hy; zone = null; showZone(); } });
+          else if (allDone) add({ pos: me3.position, reach: 9, key: 'LMB', bias: 4, label: 'This wall piece has that colour already' });
+          else add(!(it.load > 0) ? { pos: me3.position, reach: 9, key: 'LMB', bias: 4, label: 'Dip the roller in paint first' }
+                                  : { pos: me3.position, reach: 9, key: 'LMB', bias: -1, label: 'Hold: paint this wall piece (' + (bigRoller ? 'large' : 'small') + ' roller, R)', use: function(){ startRolling(pw); } });
         }
-        if (zone || zonePick) add({ pos: me3.position, reach: 9, key: 'F', bias: 2, label: 'Clear the marked area', use: function(){ zone = null; zonePick = null; showZone(); } });
       }
       // the mallet: at a square of the floor, with a pack of boards beside him
       if (it && it.kind === 'mallet'){
@@ -3625,7 +3612,7 @@
     function wheelTurn(s){
       var it1 = carried(), now1 = performance.now(); if (now1 - (wheelTurn.logged || 0) > 250){ wheelTurn.logged = now1; hpLog('wheelTurn', s, 'carried', it1 && it1.kind, 'heldProp', heldProp && heldProp.key, 'movingProp', movingProp && movingProp.key, 'ghost', !!ghost); }
       var it = carried(), v = it && !HOME[it.kind] && objs[it.id];
-      if (it && it.kind === 'roller'){ bigRoller = !bigRoller; say(bigRoller ? 'Large roller (3 x 3)' : 'Small roller', 2); return; }
+      if (it && it.kind === 'roller'){ bigRoller = !bigRoller; say(bigRoller ? 'Large roller (faster)' : 'Small roller', 2); return; }
       if (movingTable) movingTable.rot = (movingTable.rot + s * Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
       else if (movingChair) movingChair.rot = (movingChair.rot + s * Math.PI / 8 + Math.PI * 2) % (Math.PI * 2);
       else if (movingProp) movingProp.rot = (movingProp.rot + s * (movingProp.quarter ? Math.PI / 2 : Math.PI / 8) + Math.PI * 2) % (Math.PI * 2);
@@ -3641,6 +3628,7 @@
             'table', movingTable && movingTable.ok, 'chair', movingChair && movingChair.ok, 'F', (play.focusNow && play.focusNow().F || {}).label);
       if (rolling){ stopRolling(); return; }   // (the roller comes off the wall)
       if (scrub || winWipe){ scrub = null; winWipe = null; return; }   // (the cloth comes away from the grime / the window)
+      if (tiling){ stopTiling(); return; }   // (let go before the top: the rows come off again)
       if (charge) cancelCharge();   // (let go while charging a throw: it is put down or dropped as always)
       if (hold || pc) return;   // (the pause card, the computer screen: clicks there are not letting go)
       if (movingChair){ putChair(false); return; }
@@ -3844,6 +3832,70 @@
       }
     }
     var escHint = 0, tipDay = 0, tipLook = 0;   // (a new restaurant: seconds until the hint where the controls are)
+    // ---------- the tool in hand, big at the bottom right of the view (House Flipper) ----------
+    // A copy of the tool's model hangs in front of the camera, drawn over everything else; it sways a little
+    // while he walks and moves when the tool is used (the cloth wipes in circles, the bag swings). While the
+    // tool itself is at work in the room (the roller on the wall, the mallet on the floor) it is not shown.
+    var HAND_TOOL = {   // size: its longest side in the view (m); pos: where it hangs (camera space); rot: how it is turned
+      roller: { size: 0.95, pos: [0.3, -0.36, -0.62], rot: [0.15, -0.35, 1.25] },
+      mallet: { size: 0.34, pos: [0.28, -0.27, -0.55], rot: [0.2, -0.6, 1.1] },
+      rag:    { size: 0.2,  pos: [0.25, -0.24, -0.5],  rot: [0.9, 0.3, 0.2] },
+      bag:    { size: 0.26, pos: [0.29, -0.3, -0.6],  rot: [0.1, -0.5, 0.05] }
+    };
+    var handTool = null, handSwing = 0, handT = 0;   // handTool: { kind, key (the tool's id and model), g, pivot }
+    var handScene = null, handAt = null;   // (its own scene, drawn after the room: see afterRender)
+    function handStage(){
+      if (handScene) return;
+      handScene = new T.Scene(); handScene.environment = scene.environment || null;
+      handAt = new T.Object3D(); handAt.matrixAutoUpdate = false; handScene.add(handAt);   // (follows the camera)
+      handScene.add(new T.HemisphereLight(0xfff4e0, 0x6b5240, 0.9));
+      var sun = new T.DirectionalLight(0xfff0dc, 0.9); sun.position.set(-0.6, 1, 0.4); handAt.add(sun); handAt.add(sun.target);
+    }
+    function copyTool(src){   // the tool's model copied, without the outline shells the view puts around what is looked at
+      var kept = [];
+      src.traverse(function(o){ if (o.userData && o.userData.hulls){ kept.push([o, o.userData.hulls]); delete o.userData.hulls; } });
+      var copy = src.clone(true);
+      kept.forEach(function(k){ k[0].userData.hulls = k[1]; });
+      var shells = []; copy.traverse(function(o){ if (o.userData && o.userData.hull) shells.push(o); });
+      shells.forEach(function(o){ if (o.parent) o.parent.remove(o); });
+      return copy;
+    }
+    function handToolShow(dt){
+      var it = carried(), kind = it && HAND_TOOL[it.kind] ? it.kind : null, src = kind && objs[it.id] && objs[it.id].obj;
+      var away = rolling || dipping || laying || wiping || hold || pc || (ctx.seat && ctx.seat.active());
+      var key = src ? it.id + '/' + src.uuid : null;
+      if (handTool && handTool.key !== key){ handAt.remove(handTool.g); handTool = null; }
+      if (!src) return;
+      handStage();
+      if (!handTool){
+        var cfg = HAND_TOOL[kind], copy = copyTool(src);
+        copy.position.set(0, 0, 0); copy.quaternion.identity(); copy.visible = true;
+        copy.updateMatrixWorld(true);
+        var box = new T.Box3().setFromObject(copy), size = box.getSize(V()), mid = box.getCenter(V());
+        copy.position.sub(mid);
+        var pivot = new T.Group(); pivot.add(copy); pivot.rotation.set(cfg.rot[0], cfg.rot[1], cfg.rot[2]);
+        var g = new T.Group(); g.add(pivot); g.scale.setScalar(cfg.size / Math.max(size.x, size.y, size.z, 0.01));
+        copy.traverse(function(o){ if (o.isMesh){ o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } });
+        handAt.add(g); handTool = { kind: kind, key: key, g: g, pivot: pivot };
+      }
+      handTool.g.visible = !away;
+      if (away) return;
+      handT += dt; handSwing = Math.max(0, handSwing - dt);
+      var cfg2 = HAND_TOOL[kind], walk = ctx.isMoving() ? 1 : 0, P = cfg2.pos;
+      var x = P[0] + Math.sin(handT * 6) * 0.008 * walk, y = P[1] + Math.abs(Math.cos(handT * 6)) * 0.012 * walk + Math.sin(handT * 1.3) * 0.003, z = P[2];
+      if (kind === 'rag' && (scrub || winWipe)){ x += Math.cos(handT * 9) * 0.05 - 0.08; y += Math.sin(handT * 9) * 0.04 + 0.1; z -= 0.08; }   // (wiping in circles, up toward what is wiped)
+      if (kind === 'bag' && handSwing > 0){ var s = Math.sin(handSwing / 0.35 * Math.PI); y += s * 0.06; x -= s * 0.04; }   // (the trash goes in)
+      handTool.g.position.set(x, y, z);
+    }
+    // after the room is drawn: the tool in hand over it (never into a wall), lit by its own two lights
+    function afterRender(rd){
+      if (!handTool || !handTool.g.visible) return;
+      camera.updateMatrixWorld(); handAt.matrix.copy(camera.matrixWorld); handAt.updateMatrixWorld(true);
+      var ac = rd.autoClear, su = rd.shadowMap.autoUpdate;
+      rd.autoClear = false; rd.shadowMap.autoUpdate = false;
+      rd.clearDepth(); rd.render(handScene, camera);
+      rd.autoClear = ac; rd.shadowMap.autoUpdate = su;
+    }
     function update(dt){
       clock += dt; frameNo++;
       machineSounds(dt);
@@ -3869,6 +3921,7 @@
       stepRestore(dt);
       showProps(); stepMoving(); showTables(); stepTable(); stepChair();
       if (heldProp){ var hp0 = heldProp; if (hp0.home && hp0.holder.parent !== hp0.home) hp0.home.add(hp0.holder); floatAt(hp0.holder, dt, hp0.floatJump); hp0.floatJump = false; }
+      handToolShow(dt);
       if (!phys && window.CANNON && place.pot && clock > 3){ physics(); syncStatics(); }   // (ready before anything is first let go)
       if (ctx.getWaiter && ctx.getWaiter().ready()) ctx.getWaiter().freeze(!!hold);
       if (ctx.getCleaner && ctx.getCleaner().ready()) ctx.getCleaner().freeze(!!hold);
@@ -4424,7 +4477,7 @@
       var k = e.key.toLowerCase();
       if (k === 'e' || k === 'escape') closePC();
     });
-    window.addEventListener('keydown', function(e){ if (e.repeat || pc || hold || e.key.toLowerCase() !== 'r') return; var it = carried(); if (it && it.kind === 'roller'){ bigRoller = !bigRoller; say(bigRoller ? 'Large roller (3 x 3)' : 'Small roller', 2); } });
+    window.addEventListener('keydown', function(e){ if (e.repeat || pc || hold || e.key.toLowerCase() !== 'r') return; var it = carried(); if (it && it.kind === 'roller'){ bigRoller = !bigRoller; say(bigRoller ? 'Large roller (faster)' : 'Small roller', 2); } });
     // the tablet: Tab opens it anywhere (not while sitting at the computer, paused or busy with the hands), Tab closes it
     window.addEventListener('keydown', function(e){
       if (e.key !== 'Tab') return;
@@ -4674,17 +4727,40 @@
       }
       if (it && it.kind === 'bag'){
         var tA = aimTrash();
-        if (tA) add({ pos: me.position, reach: 9, key: 'LMB', bias: -2, label: (it.load || 0) >= RS.bagHolds ? 'The bag is full \u2013 empty it into the bin' : 'Put the trash in the bag', use: (it.load || 0) >= RS.bagHolds ? null : function(){ if (act('bagTrash', tA.id)){ pickSound(); heard('bag'); } }, obj: trashMeshes[tA.id] });
+        if (tA) add({ pos: me.position, reach: 9, key: 'LMB', bias: -2, label: (it.load || 0) >= RS.bagHolds ? 'The bag is full \u2013 empty it into the bin' : 'Put the trash in the bag', use: (it.load || 0) >= RS.bagHolds ? null : function(){ if (act('bagTrash', tA.id)){ pickSound(); heard('bag'); handSwing = 0.35; } }, obj: trashMeshes[tA.id] });
         if (it.load > 0) add({ pos: binAt(), reach: 1.7, key: 'E', bias: -1, label: 'Empty the trash bag into the bin', aimAt: V(RS.bin.x, RS.bin.h * 0.7, RS.bin.z), aimR: 0.6, use: function(){ if (act('emptyBag')){ binSound(); heard('bin'); } }, obj: binObj });
       }
       if (free){
         var pw = lookedAt('wall'), pack = pw && nearest('tiles', me.position, function(o){ return o.left > 0; }, 3.2);
         if (pw && pack && state.decor.walls[pw.id] !== 'tile:' + pack.tile && fromWall(pw) < ROLL.far + 0.3)
-          add({ pos: me.position, reach: 9, key: 'HOLD', charge: RS.tileTime, bias: -1, label: 'Tile this wall panel (' + pack.left + ' left)', use: function(){ if (act('tile', { id: pw.id, pack: pack.id })){ knockSound(0.6); heard('tile'); } } });
+          add({ pos: me.position, reach: 9, key: 'LMB', bias: -1, label: tiling ? 'Tiling \u2013 keep holding' : 'Hold: tile this wall piece (' + pack.left + ' left)', use: function(){ tiling = { p: pw, pack: pack.id, t: 0, rows: 0 }; } });
       }
     }
+    // tiles going on while the button is held: row after row from the floor up; let go before the top: taken off again
+    var tiling = null;   // { p (the panel), pack, t, rows (shown) }
+    var TILE_ROWS = 16;
+    function stepTiling(dt){
+      var T0 = tiling; if (!T0) return;
+      var pack = state.items[T0.pack], me = ctx.getChef();
+      if (!pack || pack.at === 'hand' || !(pack.left > 0) || carried() || hold || pc || ctx.isMoving()){ stopTiling(); return; }
+      var lw = lookedAt('wall'); if (!lw || lw.id !== T0.p.id) return;   // (looked away: it waits)
+      T0.t += dt;
+      var rows = Math.min(TILE_ROWS, Math.floor(T0.t / RS.tileTime * TILE_ROWS)), p = T0.p;
+      if (rows !== T0.rows){
+        T0.rows = rows; knockSound(0.25);
+        var y0 = p.y0 || 0, h = (ctx.wallHeight - y0) / TILE_ROWS;
+        ctx.surfaces.strokes(p.id, 'tile:' + pack.tile, rows ? [[p.a, p.b, y0, y0 + rows * h]] : []);
+      }
+      if (T0.t >= RS.tileTime){
+        tiling = null; ctx.surfaces.strokes(p.id, null, []); shownPart[p.id] = undefined;
+        if (act('tile', { id: p.id, pack: pack.id })){ knockSound(0.6); heard('tile'); say('Tiled \u2013 ' + pack.left + ' left in the pack', 2.5); }
+        else say('That did not work \u2013 the pack must be near, and the wall piece not tiled already');
+      }
+    }
+    function stopTiling(){ if (!tiling) return; ctx.surfaces.strokes(tiling.p.id, null, []); shownPart[tiling.p.id] = undefined; tiling = null; }
     var scrubT = 0;
     function stepRestore(dt){
+      stepTiling(dt);
       if (!state.restored && ctx.surfaces && place.pot && clock > 1) firstMess();
       showRestore();
       tabEl.classList.toggle('off', !!hold || !!startEl || !!pc);
@@ -4995,7 +5071,8 @@
       cjob = null; cSkip = {}; cLook = 0; if (ctx.getCleaner && ctx.getCleaner().ready()) ctx.getCleaner().show(false);   // (the cleaner at his place again)
       Object.keys(spillMeshes).forEach(function(id){ var m = spillMeshes[id]; root.remove(m); m.geometry.dispose(); m.material.dispose(); delete spillMeshes[id]; });   // (the loaded game's spills are drawn anew)
       closePC(); shown.delivered = undefined; shown.stars = null; shownSurf = { walls: {}, floor: {} };
-      rolling = null; dipping = null; if (laying) stopLaying(); Object.keys(partial).forEach(function(id){ ctx.surfaces.strokes(id, null, []); }); partial = {}; shownPart = {}; zone = null; zonePick = null; showZone();
+      if (handTool){ handAt.remove(handTool.g); handTool = null; }
+      rolling = null; dipping = null; if (laying) stopLaying(); Object.keys(partial).forEach(function(id){ ctx.surfaces.strokes(id, null, []); }); partial = {}; shownPart = {}; tiling = null;
       Object.keys(views).forEach(function(id){ views[id].review = undefined; });   // (their reviews are the loaded game's)
       if (ctx.seat && ctx.seat.reset) ctx.seat.reset();   // (not sitting in a loaded game)
       shown.carry = null; shown.money = null; shown.hud = null; shown.phase = undefined; shown.told = true;
@@ -5274,7 +5351,7 @@
     if (!saved) escHint = 4;
 
     return {
-      update: update, mouse: mouse,
+      update: update, mouse: mouse, afterRender: afterRender,
       atScreen: function(){ return !!pc || hold || !!(ctx.seat && ctx.seat.active()); },   // the keys belong to a screen (or he is sitting down), not to the chef
       // ---- for tests only ----
       debugPC: function(cmd){ if (cmd === 'open') openPC(); else if (cmd) pcDo(cmd); return pc ? { page: pc.page, cart: pc.cart, said: pc.said } : null; },
@@ -5406,11 +5483,11 @@
       debugPanel: function(id){ var p = ctx.surfaces.panels.filter(function(x){ return x.id === id; })[0]; return p ? { decor: state.decor.walls[id] || null, visible: p.mesh.visible, map: !!p.mesh.material.map, color: p.mesh.material.color.getHexString(), area: p.area } : null; },
       debugSquare: function(id){ var q = ctx.surfaces.squares.filter(function(x){ return x.id === id; })[0]; return q ? { decor: state.decor.floor[id] || null, visible: q.mesh.visible, map: !!q.mesh.material.map, area: q.area } : null; },
       debugAimSquare: function(){ var q = lookedAt('floor'); return q ? q.id : null; },
-      debugZoneAround: function(r){ var pw = lookedAt('wall'); if (!pw) return false; zonePick = lineOf(pw); zonePick.c = hit.c - r; zonePick.y = hit.y + r; setZone(pw, hit.c + r, hit.y - r); return !!zone; },
-      debugZoneSecond: function(dc, dy){ if (!zonePick) return false; var pw = lookedAt('wall'); if (!pw) return false; setZone(pw, zonePick.c + dc, zonePick.y + dy); return zone ? { c0: zone.c0, c1: zone.c1, y0: zone.y0, y1: zone.y1 } : false; },
-      debugPart: function(id){ var pt = state.decor.part[id]; if (!pt) return null; var p = surfaceOf('panels', id), g = paintGrid(p), on = 0, outside = 0;
-        for (var i = 0; i < g.cols; i++) for (var j = 0; j < g.rows; j++){ if (pt.cells[i * g.rows + j] !== '1') continue; on++; var cx = p.a + (i + 0.5) * g.cw, cy = (p.y0 || 0) + (j + 0.5) * g.rh; if (!zone || cx < zone.c0 - 0.11 || cx > zone.c1 + 0.11 || cy < zone.y0 - 0.13 || cy > zone.y1 + 0.13) outside++; }
-        return { color: pt.color, on: on, outside: outside, n: g.n }; },
+      debugPaintHere: function(){ var pw = lookedAt('wall'); if (!pw) return false; startRolling(pw); return !!rolling && pw.id; },
+      debugTiling: function(){ return tiling ? { rows: tiling.rows, t: +tiling.t.toFixed(2) } : null; },
+      debugPart: function(id){ var pt = state.decor.part[id]; if (!pt) return null; var p = surfaceOf('panels', id), g = paintGrid(p), on = 0;
+        for (var i = 0; i < g.cols; i++) for (var j = 0; j < g.rows; j++){ if (pt.cells[i * g.rows + j] === '1') on++; }
+        return { color: pt.color, on: on, n: g.n }; },
       debugPaintAll: function(id){ var p = surfaceOf('panels', id), g = paintGrid(p), cells = []; for (var i = 0; i < g.n; i++) cells.push(i); var it = carried(); if (it) it.load = 9; return act('paintCells', { id: id, cells: cells }); },
       debugRollerBig: function(){ return bigRoller; },
       debugAimPanel: function(){ var pw = lookedAt('wall'); return pw ? pw.id : null; },

@@ -78,3 +78,5 @@ Sichtprüfung (Screenshots): Tablet mit Shop/Fliesen-Seite, Anzeige unten rechts
 **Gesamt:** `tests/restore` 28/28 PASS, `tests/carry` 29/29 PASS (Regression).
 **Gefunden und behoben:** Beim Streichen in der Farbe, die das Wandstück schon hatte, entstand eine leere Teilfläche → wird jetzt abgelehnt. Tests nutzten dieselbe Wand mit derselben Farbe → Farben getrennt.
 **Hochladen ins GitHub-Repo:** nicht möglich – die Sitzung hat nur Lesezugriff (`git push`: „no authorization_token“). Siehe Antwort.
+
+> **Nachtrag 27.11.2026:** Streichen und Fliesen wurden auf Wunsch auf House Flipper 1 umgestellt (Taste halten, das ganze Wandstück wird Bahn für Bahn bzw. Reihe für Reihe fertig; kein Bereich mit zwei Klicks, keine 3×3-Rolle mehr, die große Rolle ist schneller). Die Tests RS-2.1, RS-9.1, RS-9.2, RS-9.4, RS-10.1 und RS-10.4 sind entsprechend angepasst.
