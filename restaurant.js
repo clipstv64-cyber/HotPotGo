@@ -3837,7 +3837,7 @@
       bag:    { size: 0.26, pos: [0.29, -0.3, -0.6],  rot: [0.1, -0.5, 0.05] }
     };
     var handTool = null, handSwing = 0, handT = 0;   // handTool: { kind, key (the tool's id and model), g, pivot }
-    var handScene = null, handAt = null;   // (its own scene, drawn after the room: see afterRender)
+    var handScene = null, handAt = null, handPos = new T.Vector3();   // (its own scene, drawn after the room: see afterRender)
     function handStage(){
       if (handScene) return;
       handScene = new T.Scene(); handScene.environment = scene.environment || null;
@@ -3886,6 +3886,7 @@
       } else if (kind === 'roller') handTool.pivot.rotation.x = HAND_TOOL.roller.rot[0];
       if (kind === 'bag' && handSwing > 0){ var s = Math.sin(handSwing / 0.35 * Math.PI); y += s * 0.06; x -= s * 0.04; }   // (the trash goes in)
       handTool.g.position.set(x, y, z);
+      camera.updateMatrixWorld(); src.position.copy(camera.localToWorld(handPos.set(0, -0.62, -0.45)));   // (the real one, hidden, in front of his chest: where a throw starts, as before)
     }
     // what will be painted or tiled: the wall piece he looks at, framed, with its new colour over it faintly
     var target = null;   // { mesh, line, key }
