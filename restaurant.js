@@ -3444,6 +3444,7 @@
       });
       return best;
     }
+    var floatHead = new T.Vector3(), floatWay = new T.Vector3();
     function floatAt(obj, dt, jump){
       camera.getWorldDirection(floatDir);
       if (!(obj.userData.floatR > 0)){   // (its size and where its middle is from its origin, measured once unturned)
@@ -3457,6 +3458,16 @@
       // (not into what he looks at: it stops just in front of the first box or the floor on the way)
       var d = Math.min(FLOAT.dist + r0, Math.max(0.3, sightHit(camera.position, floatDir) - r0 * 0.9));
       floatTo.copy(camera.position).addScaledVector(floatDir, d);
+      var meF = ctx.getChef && ctx.getChef();
+      if (meF){   // (the camera is ahead of him: at a wall it is on the wall, and the thing would be behind it)
+        floatHead.set(meF.position.x, camera.position.y, meF.position.z); floatWay.copy(camera.position).sub(floatHead);
+        var wayL = floatWay.length();
+        if (wayL > 0.05){
+          floatWay.multiplyScalar(1 / wayL);
+          var free = sightHit(floatHead, floatWay);
+          if (free < wayL + r0 + 0.05) floatTo.copy(floatHead).addScaledVector(floatWay, Math.max(0.12, free - r0 * 0.9 - 0.03));
+        }
+      }
       floatTo.y = Math.max(floatTo.y, 0.05 + r0 * 0.5);
       var yaw0 = Math.atan2(floatDir.x, floatDir.z);
       floatTo.add(obj.userData.floatOff.clone().applyAxisAngle(V(0, 1, 0), yaw0 + (obj.userData.wheelTurn || 0)));   // (its middle goes there, not its foot)
