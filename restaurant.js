@@ -51,7 +51,7 @@
   };
   var RULES = {
     // restoring the restaurant, House Flipper style (docs/restore/SPEZIFIKATION.md)
-    paint: { cell: 1 / 210,        // a dip of the roller paints this many cells (each 20 x 25 cm): 1 / cell
+    paint: { cell: 1 / 240,        // a dip of the roller paints this many cells (each 20 x 25 cm): 1 / cell (a whole wall piece)
              rate: 40, bigRate: 90 },      // cells a second while the button is held (small roller, large roller: R)
     restore: { scrubTime: 2.5,                 // seconds of scrubbing a grime spot off with the cloth
                grimeStart: { wall: 8, floor: 5 }, grimeDaily: 2, grimeMax: 20,
@@ -2255,7 +2255,7 @@
     function paintStep(dt){
       var R = rolling, it = carried(); if (!R || !it || it.kind !== 'roller') return;
       var p = R.p, g = paintGrid(p), y0p = p.y0 || 0;
-      if (!(it.load > 0)){ if (!R.dry){ R.dry = true; say('The roller is dry \u2013 dip it in the paint again'); } return; }
+      if (!(it.load > 1e-6)){ if (!R.dry){ R.dry = true; say('The roller is dry \u2013 dip it in the paint again'); } return; }
       if (state.decor.walls[p.id] === it.color && !state.decor.part[p.id]){ stopRolling(); return; }
       var part = state.decor.part[p.id], cells = part && part.color === it.color ? part.cells : '';
       R.acc = (R.acc || 0) + (dt || 0) * (bigRoller ? RULES.paint.bigRate : RULES.paint.rate);
@@ -2507,12 +2507,6 @@
     }
     function rollerPose(out){
       var me = ctx.getChef(), t = MODELS.roller.tool;
-      if (rolling){
-        var p = rolling.p, n = wallNormal(p), at = wallPoint(p, rolling.c, rolling.y).addScaledVector(n, t.thick * 0.5 + 0.012);
-        var th = me.rotation.y, rr = V(-Math.cos(th), 0, Math.sin(th));   // (his hands: in front of his belly, to his right, so the pole passes beside his head)
-        var hands = V(me.position.x, me.position.y + 1.05, me.position.z).addScaledVector(n, -0.42).addScaledVector(rr, 0.26);
-        return placeTool(out, 'roller', at, hands.clone().sub(at).negate(), null, wallAlong(p), hands);
-      }
       if (dipping){
         var b = state.items[dipping.bucket]; if (!b) return false;
         var w = whereOf(b), k = dipping.t / DIP_TIME, wob = Math.sin(k * Math.PI * 4);   // in, rolled back and forth, out
@@ -3862,7 +3856,7 @@
     }
     function handToolShow(dt){
       var it = carried(), kind = it && HAND_TOOL[it.kind] ? it.kind : null, src = kind && objs[it.id] && objs[it.id].obj;
-      var away = rolling || dipping || laying || wiping || hold || pc || (ctx.seat && ctx.seat.active());
+      var away = dipping || laying || wiping || hold || pc || (ctx.seat && ctx.seat.active());
       var key = src ? it.id + '/' + src.uuid : null;
       if (handTool && handTool.key !== key){ handAt.remove(handTool.g); handTool = null; }
       if (!src) return;
@@ -3884,8 +3878,38 @@
       var cfg2 = HAND_TOOL[kind], walk = ctx.isMoving() ? 1 : 0, P = cfg2.pos;
       var x = P[0] + Math.sin(handT * 6) * 0.008 * walk, y = P[1] + Math.abs(Math.cos(handT * 6)) * 0.012 * walk + Math.sin(handT * 1.3) * 0.003, z = P[2];
       if (kind === 'rag' && (scrub || winWipe)){ x += Math.cos(handT * 9) * 0.05 - 0.08; y += Math.sin(handT * 9) * 0.04 + 0.1; z -= 0.08; }   // (wiping in circles, up toward what is wiped)
+      if (kind === 'roller' && rolling && !rolling.dry){   // (pushed toward the wall, up and down in long strokes)
+        var st = Math.sin(handT * 5.5);
+        x -= 0.17; y += 0.16 + st * 0.11; z -= 0.12;
+        handTool.pivot.rotation.x = HAND_TOOL.roller.rot[0] - 0.35 + st * 0.12;
+      } else if (kind === 'roller') handTool.pivot.rotation.x = HAND_TOOL.roller.rot[0];
       if (kind === 'bag' && handSwing > 0){ var s = Math.sin(handSwing / 0.35 * Math.PI); y += s * 0.06; x -= s * 0.04; }   // (the trash goes in)
       handTool.g.position.set(x, y, z);
+    }
+    // what will be painted or tiled: the wall piece he looks at, framed, with its new colour over it faintly
+    var target = null;   // { mesh, line, key }
+    function wallTarget(){
+      var it = carried(), p = null, hex = null;
+      if (rolling){ p = rolling.p; hex = lookItem('wall', it && it.color) && lookItem('wall', it.color).swatch; }
+      else if (tiling){ var tp = state.items[tiling.pack]; p = tiling.p; hex = tp && lookItem('tile', tp.tile) && lookItem('tile', tp.tile).swatch; }
+      else if (!hold && !pc && it && it.kind === 'roller' && it.color && it.load > 0){
+        var pw = lookedAt('wall'), d = pw && fromWall(pw);
+        if (pw && d >= ROLL.near && d <= ROLL.far && !(state.decor.walls[pw.id] === it.color && !state.decor.part[pw.id])){ p = pw; hex = lookItem('wall', it.color) && lookItem('wall', it.color).swatch; }
+      } else if (!hold && !pc && !it){
+        var pw2 = lookedAt('wall'), pack = pw2 && nearest('tiles', ctx.getChef().position, function(o){ return o.left > 0; }, 3.2);
+        if (pw2 && pack && state.decor.walls[pw2.id] !== 'tile:' + pack.tile && fromWall(pw2) < ROLL.far + 0.3){ p = pw2; hex = lookItem('tile', pack.tile) && lookItem('tile', pack.tile).swatch; }
+      }
+      var key = p && hex ? p.id + hex : null;
+      if (target && target.key === key){ if (target.mesh) target.mesh.material.opacity = 0.72 + Math.sin(clock * 4) * 0.14; return; }
+      if (target){ root.remove(target.mesh); root.remove(target.line); target.mesh.geometry.dispose(); target.mesh.material.dispose(); target.line.geometry.dispose(); target.line.material.dispose(); target = null; }
+      if (!key) return;
+      var n = wallNormal(p), y0 = (p.y0 || 0) + 0.01, y1 = ctx.wallHeight - 0.01;
+      var pts = [[p.a, y0], [p.b, y0], [p.b, y1], [p.a, y1]].map(function(v){ return wallPoint(p, v[0], v[1]).addScaledVector(n, 0.02); });
+      var geo = new T.BufferGeometry().setFromPoints([pts[0], pts[1], pts[2], pts[0], pts[2], pts[3]]);
+      var mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ color: new T.Color(hex).convertSRGBToLinear(), transparent: true, opacity: 0.72, depthWrite: false, side: T.DoubleSide }));
+      var line = new T.LineLoop(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0xfff1c4 }));
+      mesh.renderOrder = 50; line.renderOrder = 51; root.add(mesh); root.add(line);   // (after the see-through wall films and grime)
+      target = { mesh: mesh, line: line, key: key };
     }
     // after the room is drawn: the tool in hand over it (never into a wall), lit by its own two lights
     function afterRender(rd){
@@ -3921,7 +3945,7 @@
       stepRestore(dt);
       showProps(); stepMoving(); showTables(); stepTable(); stepChair();
       if (heldProp){ var hp0 = heldProp; if (hp0.home && hp0.holder.parent !== hp0.home) hp0.home.add(hp0.holder); floatAt(hp0.holder, dt, hp0.floatJump); hp0.floatJump = false; }
-      handToolShow(dt);
+      handToolShow(dt); wallTarget();
       if (!phys && window.CANNON && place.pot && clock > 3){ physics(); syncStatics(); }   // (ready before anything is first let go)
       if (ctx.getWaiter && ctx.getWaiter().ready()) ctx.getWaiter().freeze(!!hold);
       if (ctx.getCleaner && ctx.getCleaner().ready()) ctx.getCleaner().freeze(!!hold);
@@ -3974,7 +3998,7 @@
       if (!!state.owned.bigroom !== !!shown.bigroom && ctx.openExtension){ shown.bigroom = !!state.owned.bigroom; ctx.openExtension(shown.bigroom); }
       // while a tool is led the view goes to where it works
       var work = cutting ? { yaw: cutting.look, at: place.board.pos } : pouring ? { yaw: pouring.look, at: place.pot.pos } : stirring ? { yaw: stirring.look, at: place.pot.pos } : wiping ? { yaw: wiping.look, at: wiping.at } : null;
-      var job = rolling ? wallPoint(rolling.p, rolling.c, rolling.y) : laying ? rowSpot(laying) : dipping && state.items[dipping.bucket] ? whereOf(state.items[dipping.bucket]) : null;
+      var job = laying ? rowSpot(laying) : dipping && state.items[dipping.bucket] ? whereOf(state.items[dipping.bucket]) : null;
       if (job){   // painting / laying / dipping: he looks at where the roller / mallet is
         var cam2 = camera.position, dxj = job.x - cam2.x, dzj = job.z - cam2.z, yawJ = Math.atan2(dxj, dzj) + Math.PI, L2 = ctx.look.get();
         var pitchJ = clamp(Math.atan2(job.y - cam2.y, Math.max(0.15, Math.hypot(dxj, dzj))), -1.25, 1.1), e2 = 1 - Math.exp(-6 * dt);
@@ -5484,6 +5508,7 @@
       debugSquare: function(id){ var q = ctx.surfaces.squares.filter(function(x){ return x.id === id; })[0]; return q ? { decor: state.decor.floor[id] || null, visible: q.mesh.visible, map: !!q.mesh.material.map, area: q.area } : null; },
       debugAimSquare: function(){ var q = lookedAt('floor'); return q ? q.id : null; },
       debugPaintHere: function(){ var pw = lookedAt('wall'); if (!pw) return false; startRolling(pw); return !!rolling && pw.id; },
+      debugTarget: function(){ return target ? { key: target.key, pos: target.mesh.geometry.attributes.position.array.slice(0, 6), vis: target.mesh.visible, parent: !!target.mesh.parent, rootVis: root.visible, op: target.mesh.material.opacity } : null; },
       debugTiling: function(){ return tiling ? { rows: tiling.rows, t: +tiling.t.toFixed(2) } : null; },
       debugPart: function(id){ var pt = state.decor.part[id]; if (!pt) return null; var p = surfaceOf('panels', id), g = paintGrid(p), on = 0;
         for (var i = 0; i < g.cols; i++) for (var j = 0; j < g.rows; j++){ if (pt.cells[i * g.rows + j] === '1') on++; }
