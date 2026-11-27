@@ -3888,8 +3888,8 @@
       handTool.g.position.set(x, y, z);
       camera.updateMatrixWorld(); src.position.copy(camera.localToWorld(handPos.set(0, -0.62, -0.45)));   // (the real one, hidden, in front of his chest: where a throw starts, as before)
     }
-    // what will be painted or tiled: the wall piece he looks at, framed, with its new colour over it faintly
-    var target = null;   // { mesh, line, key }
+    // what will be painted or tiled: the wall piece he looks at, with a thin light frame around it
+    var target = null;   // { mesh (the frame), key }
     function wallTarget(){
       var it = carried(), p = null, hex = null;
       if (rolling){ p = rolling.p; hex = lookItem('wall', it && it.color) && lookItem('wall', it.color).swatch; }
@@ -3902,16 +3902,19 @@
         if (pw2 && pack && state.decor.walls[pw2.id] !== 'tile:' + pack.tile && fromWall(pw2) < ROLL.far + 0.3){ p = pw2; hex = lookItem('tile', pack.tile) && lookItem('tile', pack.tile).swatch; }
       }
       var key = p && hex ? p.id + hex : null;
-      if (target && target.key === key){ if (target.mesh) target.mesh.material.opacity = 0.72 + Math.sin(clock * 4) * 0.14; return; }
-      if (target){ root.remove(target.mesh); root.remove(target.line); target.mesh.geometry.dispose(); target.mesh.material.dispose(); target.line.geometry.dispose(); target.line.material.dispose(); target = null; }
+      if (target && target.key === key){ target.mesh.material.opacity = 0.55 + Math.sin(clock * 4) * 0.15; return; }
+      if (target){ root.remove(target.mesh); target.mesh.geometry.dispose(); target.mesh.material.dispose(); target = null; }
       if (!key) return;
-      var n = wallNormal(p), y0 = (p.y0 || 0) + 0.01, y1 = ctx.wallHeight - 0.01;
-      var pts = [[p.a, y0], [p.b, y0], [p.b, y1], [p.a, y1]].map(function(v){ return wallPoint(p, v[0], v[1]).addScaledVector(n, 0.02); });
-      var geo = new T.BufferGeometry().setFromPoints([pts[0], pts[1], pts[2], pts[0], pts[2], pts[3]]);
-      var mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ color: new T.Color(hex).convertSRGBToLinear(), transparent: true, opacity: 0.72, depthWrite: false, side: T.DoubleSide }));
-      var line = new T.LineLoop(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0xfff1c4 }));
-      mesh.renderOrder = 50; line.renderOrder = 51; root.add(mesh); root.add(line);   // (after the see-through wall films and grime)
-      target = { mesh: mesh, line: line, key: key };
+      // a thin light frame around the wall piece (four strips, 3 cm wide)
+      var n = wallNormal(p), y0 = (p.y0 || 0) + 0.01, y1 = ctx.wallHeight - 0.01, w = 0.03, pos = [];
+      [[p.a, p.b, y0, y0 + w], [p.a, p.b, y1 - w, y1], [p.a, p.a + w, y0, y1], [p.b - w, p.b, y0, y1]].forEach(function(s){
+        var q = [[s[0], s[2]], [s[1], s[2]], [s[1], s[3]], [s[0], s[3]]].map(function(v){ return wallPoint(p, v[0], v[1]).addScaledVector(n, 0.02); });
+        [q[0], q[1], q[2], q[0], q[2], q[3]].forEach(function(v){ pos.push(v.x, v.y, v.z); });
+      });
+      var geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      var mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, side: T.DoubleSide }));
+      mesh.renderOrder = 50; root.add(mesh);   // (after the see-through wall films and grime)
+      target = { mesh: mesh, key: key };
     }
     // after the room is drawn: the tool in hand over it (never into a wall), lit by its own two lights
     function afterRender(rd){
@@ -5510,7 +5513,6 @@
       debugSquare: function(id){ var q = ctx.surfaces.squares.filter(function(x){ return x.id === id; })[0]; return q ? { decor: state.decor.floor[id] || null, visible: q.mesh.visible, map: !!q.mesh.material.map, area: q.area } : null; },
       debugAimSquare: function(){ var q = lookedAt('floor'); return q ? q.id : null; },
       debugPaintHere: function(){ var pw = lookedAt('wall'); if (!pw) return false; startRolling(pw); return !!rolling && pw.id; },
-      debugTarget: function(){ return target ? { key: target.key, pos: target.mesh.geometry.attributes.position.array.slice(0, 6), vis: target.mesh.visible, parent: !!target.mesh.parent, rootVis: root.visible, op: target.mesh.material.opacity } : null; },
       debugTiling: function(){ return tiling ? { rows: tiling.rows, t: +tiling.t.toFixed(2) } : null; },
       debugPart: function(id){ var pt = state.decor.part[id]; if (!pt) return null; var p = surfaceOf('panels', id), g = paintGrid(p), on = 0;
         for (var i = 0; i < g.cols; i++) for (var j = 0; j < g.rows; j++){ if (pt.cells[i * g.rows + j] === '1') on++; }
