@@ -765,7 +765,7 @@
     }
     function handsFree(){ return !carry && hold.arms <= 0 && (broomAt === 'closet' || broomAt === 'floor'); }
     function poseCarry(b, chef, dt, th){
-      carryW = clamp(carryW + (carry && !carryHidden ? 5 : -4) * dt);   // (hidden: the arms down, nothing in the hands) poseDt = Math.min(0.1, dt);
+      carryW = clamp(carryW + (carry && !carryHidden ? 5 : -4) * dt); poseDt = Math.min(0.1, dt);   // (hidden: the arms down, nothing in the hands)
       var kneeling = !!(carry && carryOpts.kneel && carryOpts.kneel());
       kneelW = clamp(kneelW + (kneeling ? 2.6 : -3.2) * poseDt);
       if (carryW <= 0 && kneelW <= 0) return;

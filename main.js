@@ -3,6 +3,8 @@ const { app, BrowserWindow, Menu, protocol, net, ipcMain } = require('electron')
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
+const tcp = require('net');   // (playing together: a plain connection in the local network)
+const os = require('os');
 
 // On PCs with two graphics cards (e.g. Intel + NVIDIA) use the powerful one
 app.commandLine.appendSwitch('force_high_performance_gpu');
@@ -139,7 +141,76 @@ function createWindow() {
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   // back to the title screen (the pause card's main menu): the game page loaded again, from here
   ipcMain.removeAllListeners('app:restart');
-  ipcMain.on('app:restart', (event) => { if (event.sender === win.webContents) win.webContents.reload(); });
+  ipcMain.on('app:restart', (event) => { if (event.sender === win.webContents){ netStop(); win.webContents.reload(); } });
+
+  // Playing together in the local network. One game is the host (it listens, up to three others join it),
+  // the others connect to its address. Messages are lines of JSON text; this side only passes them on
+  // between the game page and the connection, the game itself decides what they mean (restaurant.js).
+  let netServer = null, netClient = null, netPeers = new Map(), netNext = 2;
+  const NET_MAX_LINE = 4e6, NET_MAX_PEERS = 3;
+  const netTell = (msg) => { if (!win.isDestroyed()) win.webContents.send('net:event', msg); };
+  function netWire(sock, id, gone){
+    let buf = '';
+    sock.setEncoding('utf8'); sock.setNoDelay(true);
+    sock.on('data', (d) => {
+      buf += d;
+      if (buf.length > NET_MAX_LINE){ sock.destroy(); return; }   // (no line is that long: not ours)
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0){ const line = buf.slice(0, i); buf = buf.slice(i + 1); if (line) netTell({ type: 'msg', from: id, line }); }
+    });
+    sock.on('error', () => {});
+    sock.on('close', gone);
+  }
+  function netStop(){
+    if (netClient){ netClient.destroy(); netClient = null; }
+    for (const s of netPeers.values()) s.destroy();
+    netPeers.clear();
+    if (netServer){ netServer.close(); netServer = null; }
+  }
+  function netAddresses(){
+    const out = [];
+    for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
+    return out;
+  }
+  ['net:host', 'net:join'].forEach((ch) => ipcMain.removeHandler(ch));
+  ['net:send', 'net:stop'].forEach((ch) => ipcMain.removeAllListeners(ch));
+  ipcMain.handle('net:host', (event, port) => new Promise((done) => {
+    if (event.sender !== win.webContents || !(port >= 1024 && port <= 65535)){ done({ ok: false, error: 'not possible' }); return; }
+    netStop(); netNext = 2;
+    const server = tcp.createServer((sock) => {
+      if (netPeers.size >= NET_MAX_PEERS){ sock.destroy(); return; }
+      const id = 'p' + (netNext++);
+      netPeers.set(id, sock);
+      netWire(sock, id, () => { if (netPeers.get(id) === sock){ netPeers.delete(id); netTell({ type: 'leave', from: id }); } });
+      netTell({ type: 'join', from: id });
+    });
+    server.on('error', (err) => { if (netServer === server) netServer = null; done({ ok: false, error: String(err && err.code || err) }); });
+    server.listen(port, () => { netServer = server; done({ ok: true, port, addresses: netAddresses() }); });
+  }));
+  ipcMain.handle('net:join', (event, host, port) => new Promise((done) => {
+    if (event.sender !== win.webContents || typeof host !== 'string' || !/^[A-Za-z0-9.:-]{1,80}$/.test(host) || !(port >= 1024 && port <= 65535)){ done({ ok: false, error: 'not possible' }); return; }
+    netStop();
+    const sock = tcp.connect({ host, port });
+    let settled = false;
+    const fail = (why) => { if (settled) return; settled = true; sock.destroy(); done({ ok: false, error: why }); };
+    const timer = setTimeout(() => fail('no answer'), 6000);
+    sock.once('error', (err) => { clearTimeout(timer); fail(String(err && err.code || err)); });
+    sock.once('connect', () => {
+      clearTimeout(timer); if (settled) return; settled = true;
+      netClient = sock;
+      netWire(sock, 'host', () => { if (netClient === sock){ netClient = null; netTell({ type: 'leave', from: 'host' }); } });
+      done({ ok: true });
+    });
+  }));
+  // a line to the host (joined), to one who joined (to: 'p2' ...) or to all of them (to: null)
+  ipcMain.on('net:send', (event, to, line) => {
+    if (event.sender !== win.webContents || typeof line !== 'string' || line.length > NET_MAX_LINE || line.indexOf('\n') >= 0) return;
+    if (netClient){ netClient.write(line + '\n'); return; }
+    if (to){ const s = netPeers.get(to); if (s) s.write(line + '\n'); return; }
+    for (const s of netPeers.values()) s.write(line + '\n');
+  });
+  ipcMain.on('net:stop', (event) => { if (event.sender === win.webContents) netStop(); });
+  win.on('closed', netStop);
 
   // In development: show errors from the game in the terminal
   if (!app.isPackaged) {

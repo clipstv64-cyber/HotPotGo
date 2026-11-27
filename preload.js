@@ -16,3 +16,12 @@ contextBridge.exposeInMainWorld('hotpotSave', {
   // the save could not be read: keep it under another name instead of overwriting it
   setAside: () => ipcRenderer.sendSync('save:aside'),
 });
+
+// Playing together in the local network (main.js passes the lines on; restaurant.js speaks)
+contextBridge.exposeInMainWorld('hotpotNet', {
+  host: (port) => ipcRenderer.invoke('net:host', Number(port)),             // -> { ok, port, addresses } | { ok: false, error }
+  join: (address, port) => ipcRenderer.invoke('net:join', String(address), Number(port)),   // -> { ok } | { ok: false, error }
+  stop: () => ipcRenderer.send('net:stop'),
+  send: (to, text) => ipcRenderer.send('net:send', to === null || to === undefined ? null : String(to), String(text)),
+  on: (fn) => { ipcRenderer.removeAllListeners('net:event'); ipcRenderer.on('net:event', (event, msg) => fn(msg)); },
+});

@@ -760,7 +760,7 @@
           return true;
         case 'layPaid':    // a floor square laid with the mallet in the floor picked on the tablet: arg = square id; it costs RULES.restore.floorSquare
           var sqp = surfaceOf('squares', arg), fk = state.floorPick, price = RULES.restore.floorSquare;
-          if (!it || it.kind !== 'mallet' || !fk || !sqp || !ctx.squareShown(sqp) || (state.decor.floor[arg] || 'tiles') === fk || state.money < price) return false;
+          if (!it || it.kind !== 'mallet' || !fk || !lookItem('floor', fk) || !sqp || !ctx.squareShown(sqp) || (state.decor.floor[arg] || 'tiles') === fk || state.money < price) return false;
           state.decor.floor[arg] = fk; state.money -= price; day.spent += price; return true;
         case 'lay':        // a floor square laid with the mallet, the boards from a pack nearby: arg = { id, pack }
           var pk = arg && state.items[arg.pack], sq = arg && surfaceOf('squares', arg.id);
@@ -863,6 +863,7 @@
           if (!part || part.color !== it.color) part = state.decor.part[arg.id] = { color: it.color, cells: new Array(grid.n + 1).join(state.decor.walls[arg.id] === it.color ? '1' : '0') };
           var pc2 = part.cells.split(''), got = 0;
           arg.cells.forEach(function(c){ if (num(c) && c >= 0 && c < grid.n && pc2[c] !== '1' && it.load > 1e-9){ pc2[c] = '1'; got++; it.load = Math.max(0, it.load - RULES.paint.cell); } });
+          if (it.load < 1e-6) it.load = 0;   // (a rest too small to paint with: empty)
           if (!got) return false;
           part.cells = pc2.join('');
           if (pc2.filter(function(c){ return c === '1'; }).length >= Math.ceil(grid.n * 0.97)){ state.decor.walls[arg.id] = it.color; delete state.decor.part[arg.id]; }
@@ -2264,6 +2265,7 @@
     // while the button is held: the roller goes up one column of the panel and down the next, painting what it covers
     function paintStep(dt){
       var R = rolling, it = carried(); if (!R || !it || it.kind !== 'roller') return;
+      if (hold || pc){ stopRolling(); return; }   // (the pause card, a screen: the roller comes off the wall)
       var p = R.p, g = paintGrid(p), y0p = p.y0 || 0;
       if (!(it.load > 1e-6)){ if (!R.dry){ R.dry = true; say('The roller is dry \u2013 dip it in the paint again'); } return; }
       if (state.decor.walls[p.id] === it.color && !state.decor.part[p.id]){ stopRolling(); return; }
@@ -2389,7 +2391,7 @@
       if (L.rows >= FLOOR_ROWS){
         var ok = L.pack !== null ? act('lay', { id: L.q.id, pack: L.pack }) : act('layPaid', L.q.id);
         if (ok) say('Done \u2013 ' + lookItem('floor', L.kind).name.toLowerCase() + ' laid' + (L.pack === null ? ' (' + RULES.restore.floorSquare + ' \u20ac)' : ''));
-        else say('That did not work \u2013 not enough money?');
+        else if (L.pack === null) say('That did not work \u2013 not enough money?');
         ctx.surfaces.boards(L.q.id, L.kind, []);
         laying = null;
       }
@@ -2557,7 +2559,7 @@
         }
       }
       if (laying){
-        if (!it || it.kind !== 'mallet' || (laying.pack !== null && !state.items[laying.pack]) || Math.hypot(me.x - laying.from.x, me.z - laying.from.z) > 0.35) stopLaying();   // (he walked off)
+        if (hold || pc || !it || it.kind !== 'mallet' || (laying.pack !== null && !state.items[laying.pack]) || Math.hypot(me.x - laying.from.x, me.z - laying.from.z) > 0.35) stopLaying();   // (he walked off)
         else if ((laying.t = (laying.t || 0) + dt) >= RULES.restore.layRow){ laying.t = 0; handSwing = 0.3; knock(); }   // (a row each time, the mallet in hand knocks)
       }
     }
@@ -2966,6 +2968,15 @@
         if (o.kind === 'roller') rollerCoat(v, o);
         if (o.kind === 'paint') bucketPaint(v, o);
         if (o.kind === 'stew' && v.look === 'stew') soupTop(v, o);
+        if (o.at === 'hand' && mp.role && o.id !== state.carry){   // (playing together: in another cook's hands, in front of them)
+          var hp1 = mpHoldPoint(o.id);
+          if (shown.carry === o.id){ play.setCarry(null); shown.carry = null; }
+          if (v.obj.parent !== root) root.add(v.obj);
+          v.obj.visible = !!hp1; v.placed = false; v.floating = false;
+          if (hp1){ if (v.remote) v.obj.position.lerp(hp1.p, 1 - Math.exp(-14 * dt)); else v.obj.position.copy(hp1.p); v.obj.rotation.set(0, hp1.ry, 0); v.remote = true; }
+          return;
+        }
+        v.remote = false;
         if (o.at === 'hand' && !HOME[o.kind]){   // held with the mouse button: it floats in front of where he looks
           if (shown.carry === o.id){ play.setCarry(null); shown.carry = null; }
           if (v.obj.parent !== root) root.add(v.obj);
@@ -2978,7 +2989,11 @@
           if (shown.carry !== o.id){ shown.carry = o.id; v.placed = false; v.rot = undefined; play.setCarry(v.obj, toolHold[o.kind] || KINDS[o.kind].carry); }
           return;
         }
-        if (o.at === 'falling'){ if (!v.obj.parent) root.add(v.obj); v.obj.visible = true; v.placed = false; return; }   // (stepFalling moves it)
+        if (o.at === 'falling'){   // (stepFalling moves it; joined: the host says where it is)
+          if (!v.obj.parent) root.add(v.obj); v.obj.visible = true; v.placed = false;
+          if (mp.role === 'client' && num(o.x)){ mpAt.set(o.x, o.y, o.z); v.obj.position.lerp(mpAt, 1 - Math.exp(-18 * dt)); }
+          return;
+        }
         if (o.at === 'waiter'){   // (index.html holds it in front of him)
           if (!v.placed){ v.obj.visible = true; root.add(v.obj); v.placed = true; v.at = o.at; v.slot = o.slot; v.px = o.x; v.pz = o.z; if (waiterHere()) ctx.getWaiter().hold(v.obj); }
           return;
@@ -3059,11 +3074,12 @@
       });
     }
     // let the thing in his hands fall from where it is held
-    function letFall(it, vel){   // vel: thrown (m/s, [x, y, z]); none: let go
+    function letFall(it, vel, who){   // vel: thrown (m/s, [x, y, z]); none: let go; who: another cook (playing together: { position, rotation, moving })
       hpLog('letFall', it.kind, vel ? 'thrown' : '');
+      if (mp.role === 'client'){ mpFallOut(it, vel); return; }   // (the host lets it fall)
       var v = objs[it.id], P = physics();
-      play.setCarry(null); shown.carry = null;
-      if (!v || !P){ state.carry = null; it.at = 'surface'; var c0 = ctx.getChef(); it.x = c0.position.x + Math.sin(c0.rotation.y) * 0.6; it.y = 0; it.z = c0.position.z + Math.cos(c0.rotation.y) * 0.6; it.rot = 0; delete it.tilt; return; }
+      if (!who){ play.setCarry(null); shown.carry = null; }
+      if (!v || !P){ state.carry = null; it.at = 'surface'; var c0 = who || ctx.getChef(); it.x = c0.position.x + Math.sin(c0.rotation.y) * 0.6; it.y = 0; it.z = c0.position.z + Math.cos(c0.rotation.y) * 0.6; it.rot = 0; delete it.tilt; return; }
       syncStatics();
       var C = P.C, obj = v.obj;
       // (a falling item: stepFalling moves it, landed() decides what it became)
@@ -3083,8 +3099,8 @@
         mid.x += sx; mid.z += sz; wp.x += sx; wp.z += sz;
       });
       body.position.set(mid.x, mid.y, mid.z); body.sleepSpeedLimit = 0.12; body.sleepTimeLimit = 0.35;
-      var ch = ctx.getChef();   // (a little of his walking goes along)
-      if (ch && ctx.isMoving()){ body.velocity.set(Math.sin(ch.rotation.y) * 0.8, 0, Math.cos(ch.rotation.y) * 0.8); }
+      var ch = who || ctx.getChef();   // (a little of his walking goes along)
+      if (ch && (who ? who.moving : ctx.isMoving())){ body.velocity.set(Math.sin(ch.rotation.y) * 0.8, 0, Math.cos(ch.rotation.y) * 0.8); }
       if (vel && ch){   // (thrown while the view is at a wall: it starts on his side of it, not behind it)
         var o0 = V(ch.position.x, mid.y, ch.position.z), to = mid.clone().sub(o0), len = to.length();
         if (len > 1e-3){ to.divideScalar(len); var r0 = Math.max(size.x, size.z) / 2, hitAt = sightHit(o0, to); if (hitAt < len + r0){ var nm = o0.clone().addScaledVector(to, Math.max(0, hitAt - r0 - 0.03)); wp.add(nm.clone().sub(mid)); mid.copy(nm); body.position.set(mid.x, mid.y, mid.z); } }
@@ -3323,6 +3339,7 @@
     function seatBusy(k){ return !!lists().busy[k]; }
     function tableBusy(t){ return lists().chairs.some(function(c){ return c.table === t.i && seatBusy(c.k); }); }
     function startTable(t){
+      if (mp.role === 'client'){ say('Only the host can move the furniture'); return; }
       if (carried() || heldProp || movingProp || movingTable) return;
       if (tableBusy(t)){ say('Not while guests are at this table'); return; }
       if (job){ say('Wait until the waiter is back at the bar'); return; }
@@ -3384,6 +3401,7 @@
     }
     var movingChair = null;   // { k, t (its table), x, z, rot, ok, from, boxes }
     function startChair(c){
+      if (mp.role === 'client'){ say('Only the host can move the furniture'); return; }
       if (carried() || heldProp || movingProp || movingTable || movingChair) return;
       if (seatBusy(c.k)){ say('Somebody sits there'); return; }
       if (job){ say('Wait until the waiter is back at the bar'); return; }
@@ -3465,7 +3483,8 @@
         if (wayL > 0.05){
           floatWay.multiplyScalar(1 / wayL);
           var free = sightHit(floatHead, floatWay);
-          if (free < wayL + r0 + 0.05) floatTo.copy(floatHead).addScaledVector(floatWay, Math.max(0.12, free - r0 * 0.9 - 0.03));
+          var lim = Math.max(0.12, free - r0 * 0.9 - 0.03), far = (floatTo.x - floatHead.x) * floatWay.x + (floatTo.z - floatHead.z) * floatWay.z;
+          if (free < wayL + r0 + 0.05 && far > lim){ floatTo.x += floatWay.x * (lim - far); floatTo.z += floatWay.z * (lim - far); }   // (only as far back as needed, at the height it was)
         }
       }
       floatTo.y = Math.max(floatTo.y, 0.05 + r0 * 0.5);
@@ -3480,6 +3499,7 @@
                       register: 'cash register', trophies: 'trophy', dogfigure: 'china dog', condiments: 'condiments', candlebottle: 'candle' };
     function propName(m){ return PROP_NAME[m.name] || m.name; }
     function grabProp(m){
+      if (mp.role === 'client'){ say('Only the host can move the furniture'); return; }
       if (carried() || heldProp || movingProp) return;
       if (!m.home) m.home = m.holder.parent;
       if (!m.lastGood){ m.holder.updateMatrixWorld(true); m.lastGood = { p: m.holder.position.clone(), q: m.holder.quaternion.clone() }; }
@@ -3498,6 +3518,7 @@
     }
     // a big thing: picked up with E, it follows the view on the floor; E puts it down where there is room, F turns it
     function startMoving(m){
+      if (mp.role === 'client'){ say('Only the host can move the furniture'); return; }
       if (carried() || heldProp || movingProp) return;
       if (!m.home) m.home = m.holder.parent;
       movingProp = m; movingProp.rot = new T.Euler().setFromQuaternion(m.holder.quaternion, 'YXZ').y; movingProp.ok = false;
@@ -3907,11 +3928,13 @@
       if (kind === 'mallet'){ var k = handSwing > 0 ? Math.sin(handSwing / 0.3 * Math.PI) : 0; handTool.pivot.rotation.z = HAND_TOOL.mallet.rot[2] + k * 0.7; y -= k * 0.05; }   // (a knock)
       if (kind === 'bag' && handSwing > 0){ var s = Math.sin(handSwing / 0.35 * Math.PI); y += s * 0.06; x -= s * 0.04; }   // (the trash goes in)
       handTool.g.position.set(x, y, z);
-      camera.updateMatrixWorld(); src.position.copy(camera.localToWorld(handPos.set(0, -0.62, -0.45)));   // (the real one, hidden, in front of his chest: where a throw starts, as before)
+      var meH = ctx.getChef();   // (the real one, hidden, in front of his chest: where a throw starts, as before)
+      if (meH) src.position.set(camera.position.x + Math.sin(meH.rotation.y) * 0.45, 1.07, camera.position.z + Math.cos(meH.rotation.y) * 0.45);
     }
     // what will be painted or tiled: the wall piece he looks at, with a thin light frame around it
     var target = null;   // { mesh (the frame), key }
     function wallTarget(){
+      if (!ctx.getChef || !ctx.getChef()) return;
       var it = carried(), p = null, hex = null;
       if (rolling){ p = rolling.p; hex = lookItem('wall', it && it.color) && lookItem('wall', it.color).swatch; }
       else if (tiling){ var tp = state.items[tiling.pack]; p = tiling.p; hex = tp && lookItem('tile', tp.tile) && lookItem('tile', tp.tile).swatch; }
@@ -3959,6 +3982,7 @@
     }
     function update(dt){
       clock += dt; frameNo++;
+      mpStep(dt);
       machineSounds(dt);
       // a dirty floor and no cleaner yet: once a day, a word about him (looked at every few seconds)
       if (!hold && state.day.phase === 'open' && !state.owned.cleaner && tipDay !== state.day.n && clock > tipLook && !(note.t > 0)){   // (not over another message)
@@ -3986,10 +4010,10 @@
       if (!phys && window.CANNON && place.pot && clock > 3){ physics(); syncStatics(); }   // (ready before anything is first let go)
       if (ctx.getWaiter && ctx.getWaiter().ready()) ctx.getWaiter().freeze(!!hold);
       if (ctx.getCleaner && ctx.getCleaner().ready()) ctx.getCleaner().freeze(!!hold);
-      if (!hold){ waiterStep(dt); cleanerStep(dt); }
+      if (!hold && mp.role !== 'client'){ waiterStep(dt); cleanerStep(dt); }   // (joined: the host's staff)
       if (wiping && (ctx.isMoving() || !carried() || carried().kind !== 'rag' || !spillOf(wiping.id))) stopWipe();
       ctx.getGuests().forEach(view);
-      if (!hold){
+      if (!hold && mp.role !== 'client'){   // (joined: the host's game runs, this one shows it)
         tick(dt);
         sinceSave += dt;
         if (sinceSave >= RULES.autosave) saveNow(false);
@@ -4502,7 +4526,7 @@
       }
       else if (p[0] === 'pickfloor'){
         var pf = lookItem('floor', k), mine = carried();
-        if (pf && mine && mine.kind !== 'mallet') pc.said = ['Put down what you are carrying first.', 'warn'];
+        if (pf && ((mine && mine.kind !== 'mallet') || (!mine && (heldProp || (play.handsFree && !play.handsFree()))))) pc.said = ['Put down what you are carrying first.', 'warn'];
         else if (pf && act('pickFloor', k)){ say(pf.name + ' \u2013 hold the left mouse button at a square (' + RULES.restore.floorSquare + ' \u20ac each)', 5); saveNow(false); if (pc.tablet) closePC(); else drawPC(); return; }
         else pc.said = ['This is not possible.', 'warn'];
       }
@@ -4828,7 +4852,7 @@
     var scrubT = 0;
     function stepRestore(dt){
       stepTiling(dt);
-      if (!state.restored && ctx.surfaces && place.pot && clock > 1) firstMess();
+      if (!state.restored && ctx.surfaces && place.pot && clock > 1 && mp.role !== 'client') firstMess();
       showRestore();
       tabEl.classList.toggle('off', !!hold || !!startEl || !!pc);
       var it = carried();
@@ -5110,6 +5134,7 @@
         if (HOME[o.kind]) o.at = 'home';
         else { if (o.kind === 'bowl' || o.kind === 'stew' || o.kind === 'dirty') st.bowls++; delete st.items[id]; }
       });
+      if (st.floorPick !== undefined && !lookItem('floor', st.floorPick)) delete st.floorPick;
       st.knife = st.tools.knife; st.open = st.day.phase === 'open';
       return d;
     }
@@ -5215,6 +5240,231 @@
       if (what !== 'continue') saveNow(true);
       return true;
     }
+    // ---------- playing together in the local network ---------------------------------------------
+    // One game is the host: its restaurant runs as always, and it is the only one that changes the state.
+    // Whoever joins sends what they do (the same actions, act()) and where they stand; the host does it
+    // for them (each cook has their own hands: 'carry') and sends back what changed in the state, ten
+    // times a second. The one who joined does their action at once too (so nothing lags) and is put
+    // right by the host's answer. Things let go or thrown fall in the host's game.
+    var NET_PORT = 47624, NET_VERSION = 1, netApi = window.hotpotNet || null;
+    var mp = { role: null, me: 'p1', players: {}, others: [], shown: {}, seq: 0, pending: {}, live: false, sendT: 0, poseT: 0, addresses: [], hostHold: false, lost: false };
+    var mpAt = new T.Vector3(), mpEl = null;
+    var MP_SIM = { seated: 1, left: 1, arrive: 1, ready: 1, staffWipe: 1, serveBy: 1, hit: 1 };   // (what the game does by itself: the host's only)
+    function r3(n){ return Math.round(n * 1000) / 1000; }
+    function nums(a, n){ return Array.isArray(a) && a.length === n && a.every(num); }
+    function mpSend(to, obj){ if (netApi) netApi.send(to, JSON.stringify(obj)); }
+    function mpHost(done){
+      if (!netApi || mp.role){ if (done) done({ ok: mp.role === 'host', addresses: mp.addresses, error: 'not possible' }); return; }
+      netApi.on(mpEvent);
+      netApi.host(NET_PORT).then(function(res){
+        if (res && res.ok){ mp.role = 'host'; mp.me = 'p1'; mp.addresses = res.addresses || []; }
+        if (done) done(res || { ok: false, error: 'no answer' });
+      });
+    }
+    function mpJoin(address, done){
+      if (!netApi || mp.role){ if (done) done({ ok: false, error: 'not possible' }); return; }
+      netApi.on(mpEvent);
+      netApi.join(String(address).trim(), NET_PORT).then(function(res){
+        if (res && res.ok){ mp.role = 'client'; mp.live = false; mp.seq = 0; mp.pending = {}; store = null;   // (the host's restaurant: nothing of it is saved here)
+          mpSend(null, { t: 'hello', v: NET_VERSION }); }
+        if (done) done(res || { ok: false, error: 'no answer' });
+      });
+    }
+    function mpEvent(ev){
+      if (!ev || !mp.role) return;
+      if (ev.type === 'join'){ if (mp.role === 'host') mp.players[ev.from] = { carry: null, x: 0, z: 0, ry: 0, pitch: 0, mv: false, posed: false, potAt: 0, sent: {}, ack: 0, ready: false }; return; }
+      if (ev.type === 'leave'){ if (mp.role === 'host') mpGone(ev.from); else mpLost(); return; }
+      if (ev.type !== 'msg') return;
+      var m; try { m = JSON.parse(ev.line); } catch (e){ return; }
+      if (!m || typeof m.t !== 'string') return;
+      try { if (mp.role === 'host') mpFromClient(ev.from, m); else mpFromHost(m); }
+      catch (e){ console.error('Playing together, a message could not be used:', e); }
+    }
+    // ---- the host ----
+    function mpFromClient(pid, m){
+      var P = mp.players[pid]; if (!P) return;
+      if (m.t === 'hello'){
+        if (m.v !== NET_VERSION){ mpSend(pid, { t: 'no', why: 'another version of the game' }); return; }
+        P.ready = true; P.sent = {};
+        mpSend(pid, { t: 'welcome', id: pid });
+        mpSendState(pid);
+        say('A cook has joined your restaurant', 4);
+        return;
+      }
+      if (!P.ready) return;
+      if (m.t === 'pose'){
+        if (num(m.x) && num(m.z) && num(m.ry) && num(m.pitch)){ P.x = m.x; P.z = m.z; P.ry = m.ry; P.pitch = clamp(m.pitch, -1.5, 1.5); P.mv = !!m.mv; P.posed = true; if (num(m.pot)) P.potAt = m.pot | 0; }
+        return;
+      }
+      if (m.t === 'act'){
+        var ok = false;
+        if (typeof m.type === 'string' && !MP_SIM[m.type] && m.type.length < 40) ok = actAs(pid, m.type, m.arg);
+        if (num(m.n)) P.ack = m.n;
+        if (!ok) P.sent = {};   // (it did not happen here: everything again, so their game is put right)
+        mpSendState(pid);
+        return;
+      }
+      if (m.t === 'fall'){
+        var fell = mpFallIn(pid, m);
+        if (num(m.n)) P.ack = m.n;
+        if (!fell) P.sent = {};
+        mpSendState(pid);
+      }
+    }
+    // an action done for a cook who joined: with their hands, at the pot they stand at
+    function actAs(pid, type, arg){
+      var P = mp.players[pid], mine = state.carry, res = false;
+      state.carry = P.carry && state.items[P.carry] && state.items[P.carry].at === 'hand' ? P.carry : null;
+      try { res = withPot(state.pots[P.potAt] ? P.potAt : state.potAt, function(){ return act(type, arg); }); }
+      catch (e){ console.error('Playing together, an action failed:', type, e); res = false; }
+      P.carry = state.carry; state.carry = mine;
+      return res !== false;
+    }
+    function mpFallIn(pid, m){
+      var P = mp.players[pid], it = state.items[m.id];
+      if (!it || P.carry !== it.id || it.at !== 'hand' || !nums(m.p, 3) || !nums(m.q, 4) || (m.v && !nums(m.v, 3))) return false;
+      if (m.v && Math.hypot(m.v[0], m.v[1], m.v[2]) > RULES.carry.throwMax + 1.5) return false;
+      var v = objs[it.id];
+      if (v){ if (v.obj.parent !== root) root.add(v.obj); v.obj.position.set(m.p[0], m.p[1], m.p[2]); v.obj.quaternion.set(m.q[0], m.q[1], m.q[2], m.q[3]); v.obj.visible = true; v.remote = false; v.obj.updateMatrixWorld(true); }
+      var mine = state.carry; state.carry = it.id;
+      try { letFall(it, m.v || null, { position: { x: P.x, y: 0, z: P.z }, rotation: { y: P.ry }, moving: P.mv }); }
+      finally { P.carry = null; state.carry = mine; }
+      return true;
+    }
+    function mpSendState(pid){
+      var P = mp.players[pid]; if (!P || !P.ready) return;
+      var keys = {}, k, js, any = false;
+      for (k in state){
+        if (k === 'carry' || k === 'pot' || k === 'potAt') continue;   // (each cook's own)
+        js = JSON.stringify(state[k]);
+        if (js !== undefined && P.sent[k] !== js){ keys[k] = js; P.sent[k] = js; any = true; }
+      }
+      js = JSON.stringify(play.getStains ? play.getStains() : []);
+      if (P.sent._stains !== js){ keys._stains = js; P.sent._stains = js; any = true; }
+      var me = ctx.chefAt && ctx.chefAt.get(), ch = ctx.getChef(), L = ctx.look.get(), list = [];
+      if (me && ch) list.push({ id: 'p1', x: r3(me.x), z: r3(me.z), ry: r3(ch.rotation.y), pitch: r3(L.pitch), mv: ctx.isMoving() ? 1 : 0, carry: state.carry });
+      for (var o in mp.players){ var Q = mp.players[o]; if (o !== pid && Q.ready && Q.posed) list.push({ id: o, x: Q.x, z: Q.z, ry: Q.ry, pitch: Q.pitch, mv: Q.mv ? 1 : 0, carry: Q.carry }); }
+      mpSend(pid, { t: 'state', ack: P.ack, carry: P.carry, keys: any ? keys : undefined, players: list, hold: hold ? 1 : 0 });
+    }
+    function mpGone(pid){
+      var P = mp.players[pid]; if (!P) return;
+      delete mp.players[pid];
+      var it = P.carry && state.items[P.carry];
+      if (it && it.at === 'hand'){   // (what they held: put down where they stood, a tool back at its place)
+        if (HOME[it.kind]) it.at = 'home';
+        else { it.at = 'surface'; it.x = P.x; it.y = 0; it.z = P.z; it.rot = 0; delete it.tilt; }
+      }
+      if (P.ready) say('A cook has left the restaurant', 4);
+    }
+    // ---- the one who joined ----
+    function mpFromHost(m){
+      if (m.t === 'welcome'){ if (typeof m.id === 'string') mp.me = m.id; return; }
+      if (m.t === 'no'){ mp.why = String(m.why || ''); return; }
+      if (m.t !== 'state') return;
+      var k;
+      if (m.keys) for (k in m.keys) if (typeof m.keys[k] === 'string') mp.pending[k] = m.keys[k];
+      mp.others = Array.isArray(m.players) ? m.players.filter(function(o){ return o && typeof o.id === 'string' && num(o.x) && num(o.z) && num(o.ry); }) : [];
+      mp.hostHold = !!m.hold;
+      if ((m.ack | 0) < mp.seq) return;   // (from before my last action: the answer to that one comes)
+      var keys = mp.pending; mp.pending = {};
+      if (!mp.live){   // the first: the whole restaurant
+        var st = {};
+        for (k in keys) if (k.charAt(0) !== '_') st[k] = JSON.parse(keys[k]);
+        if (!st.pots || !st.pots.length || !st.items || !st.day) return;
+        st.carry = null; st.potAt = 0; st.pot = st.pots[0];
+        applySave({ state: st });
+        mp.live = true;
+        mpEnter();
+      } else for (k in keys) if (k.charAt(0) !== '_') state[k] = JSON.parse(keys[k]);
+      if (keys._stains && play.setStains) play.setStains(JSON.parse(keys._stains));
+      state.carry = m.carry !== null && m.carry !== undefined && state.items[m.carry] ? m.carry : null;
+      if (!state.pots[state.potAt]) state.potAt = 0;
+      state.pot = state.pots[state.potAt];
+    }
+    function mpEnter(){   // out of the title screen into the host's restaurant
+      stopTitleMusic();
+      if (titleEl){ var el = titleEl; titleEl = null; el.classList.add('out'); setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 650); }
+      if (startEl){ startEl.parentNode.removeChild(startEl); startEl = null; }
+      hold = false; document.body.classList.remove('hp-hold');
+      pendingChef = { x: -1.3, z: 8.3, yaw: 0, pitch: 0 };   // (in by the door)
+      say('You have joined the restaurant \u2013 cook together!', 5);
+    }
+    function mpFallOut(it, vel){   // let go or thrown by one who joined: the host makes it fall
+      var v = objs[it.id]; if (!v) return;
+      v.obj.updateMatrixWorld(true);
+      var wp = v.obj.getWorldPosition(V()), wq = v.obj.getWorldQuaternion(new T.Quaternion());
+      play.setCarry(null); shown.carry = null;
+      state.carry = null; it.at = 'falling'; it.x = wp.x; it.y = wp.y; it.z = wp.z; delete it.tilt;
+      if (v.obj.parent !== root) root.add(v.obj);
+      v.obj.position.copy(wp); v.obj.quaternion.copy(wq);
+      mpSend(null, { t: 'fall', n: ++mp.seq, id: it.id, p: [r3(wp.x), r3(wp.y), r3(wp.z)], q: [wq.x, wq.y, wq.z, wq.w].map(function(n){ return Math.round(n * 1e4) / 1e4; }), v: vel ? vel.map(r3) : undefined });
+    }
+    function mpLost(){
+      if (mp.lost) return; mp.lost = true;
+      hold = true; document.body.classList.add('hp-hold');
+      try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e){}
+      var el = document.createElement('div'); el.className = 'hp-start';
+      el.innerHTML = '<div class="hp-paper"><h2>Connection lost</h2><p>' + (mp.why ? 'The host says: ' + mp.why + '.' : 'The host has closed the restaurant, or the network is gone.') + '</p><button data-do="menu">Back to the main menu</button></div>';
+      el.addEventListener('click', function(e){ if (e.target && e.target.getAttribute && e.target.getAttribute('data-do') === 'menu'){ leaving = true; if (window.hotpotApp && window.hotpotApp.restart) window.hotpotApp.restart(); else location.reload(); } });
+      document.body.appendChild(el);
+    }
+    // the others, as this game knows them: [{ id, x, z, ry, pitch, mv, carry }]
+    function mpOthers(){
+      if (mp.role === 'client') return mp.others;
+      var out = [];
+      for (var pid in mp.players){ var P = mp.players[pid]; if (P.ready && P.posed) out.push({ id: pid, x: P.x, z: P.z, ry: P.ry, pitch: P.pitch, mv: P.mv, carry: P.carry }); }
+      return out;
+    }
+    // where a thing is that another cook holds: in front of their eyes, as it is for oneself
+    var mpHold = { p: new T.Vector3(), ry: 0 };
+    function mpHoldPoint(id){
+      var list = mpOthers();
+      for (var i = 0; i < list.length; i++){
+        var o = list[i]; if (o.carry !== id) continue;
+        var cp = Math.cos(o.pitch || 0), d = 0.6 + 0.8 * cp;
+        mpHold.p.set(o.x + Math.sin(o.ry) * d, Math.max(0.15, 1.5 + Math.sin(o.pitch || 0) * 0.8), o.z + Math.cos(o.ry) * d); mpHold.ry = o.ry;
+        return mpHold;
+      }
+      return null;
+    }
+    function mpStep(dt){
+      if (!mp.role) return;
+      var now = performance.now();
+      if (mp.role === 'client'){
+        if (mp.live && now - mp.poseT > 66){
+          mp.poseT = now;
+          var at = ctx.chefAt && ctx.chefAt.get(), ch = ctx.getChef(), L = ctx.look.get();
+          if (at && ch) mpSend(null, { t: 'pose', x: r3(at.x), z: r3(at.z), ry: r3(ch.rotation.y), pitch: r3(L.pitch), mv: ctx.isMoving() ? 1 : 0, pot: state.potAt | 0 });
+        }
+      } else if (now - mp.sendT > 100){
+        mp.sendT = now;
+        for (var pid in mp.players) mpSendState(pid);
+      }
+      // the others' figures
+      var seen = {}, list = mpOthers();
+      if (ctx.remote){
+        for (var i = 0; i < list.length; i++){ seen[list[i].id] = true; ctx.remote.set(list[i].id, list[i].x, list[i].z, list[i].ry, !!list[i].mv, dt); }
+        for (var id in mp.shown) if (!seen[id]) ctx.remote.remove(id);
+      }
+      mp.shown = seen;
+      // a small note at the top: who is here
+      if (!mpEl){ mpEl = document.createElement('div'); mpEl.className = 'hp-net'; document.body.appendChild(mpEl);
+        var st = document.createElement('style'); st.textContent = '.hp-net{position:fixed;left:14px;top:12px;z-index:6;padding:5px 12px;border-radius:14px;background:rgba(40,26,16,.62);color:#f4ead2;font:italic 13.5px Georgia,serif;pointer-events:none}body.hp-hold .hp-net{display:none}'; document.head.appendChild(st); }
+      var n = list.length + 1, text = mp.role === 'host' ? 'Open for others \u00b7 ' + (mp.addresses[0] || 'this computer') + ' \u00b7 ' + (n > 1 ? n + ' cooks' : 'waiting for cooks')
+                                                          : (mp.hostHold ? 'The host has paused the game' : 'Cooking together \u00b7 ' + n + ' cooks');
+      if (mpEl.textContent !== text) mpEl.textContent = text;
+    }
+    // what a cook who joined does goes to the host too (and what the game does by itself is the host's alone)
+    var actHere = act, actDepth = 0;
+    act = function(type, arg){
+      if (mp.role !== 'client') return actHere(type, arg);
+      if (MP_SIM[type]) return false;
+      if (actDepth > 0) return actHere(type, arg);
+      var res;
+      actDepth++; try { res = actHere(type, arg); } finally { actDepth--; }
+      if (res !== false && mp.live) mpSend(null, { t: 'act', n: ++mp.seq, type: type, arg: arg });
+      return res;
+    };
     // ---------- the title screen: the picture with its buttons (Continue, New Game, Settings, Quit) ----------
     // The buttons are drawn on the picture; clickable areas lie over them (in shares of the picture,
     // which is shown like 'cover': it fills the window and keeps its shape). The title music plays only here.
@@ -5236,6 +5486,9 @@
         '@keyframes hpSpring{0%{transform:scale(1)}35%{transform:scale(1.07)}65%{transform:scale(1.01)}100%{transform:scale(1.03)}}' +
         '.hp-title .btn.off{background:rgba(30,20,12,.55);cursor:default}.hp-title .btn.off:hover{box-shadow:none;transform:none;background:rgba(30,20,12,.55)}' +
         '.hp-title .card .small{font-size:13.5px;margin-top:14px}' +
+        '.hp-title .tag-btn{position:absolute;left:30px;bottom:28px;padding:10px 20px;background:#f4ead2;color:#4a3626;font:italic 20px Georgia,serif;border-radius:4px;box-shadow:0 3px 12px rgba(0,0,0,.5);transform:rotate(-2deg);cursor:pointer;transition:transform .15s}' +
+        '.hp-title .tag-btn:hover{transform:rotate(-2deg) scale(1.06)}' +
+        '.hp-title .card input[type=text]{width:190px;padding:6px 8px;border:1px dotted #8a6f55;background:#fbf4e2;color:#4a3626;font:17px Georgia,serif;font-variant-numeric:lining-nums}' +
         '.hp-title .cards{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}' +
         '.hp-title .card{display:none;pointer-events:auto;transform:rotate(-1deg);text-align:center}' +
         '.hp-title .card p{margin:6px 0 0;font-style:italic;color:#6b513a}' +
@@ -5344,7 +5597,16 @@
         '<p>A new restaurant takes the place of the saved one.</p>' +
         '<button data-do="yes">Yes, start over</button><button data-do="back">Back</button></div>';
       var warn = saved && saved.backup ? '<div class="card hp-paper on-warn" data-card="warn"><h2>Note</h2><p>The last save could not be read. Continue uses the one from before.</p><button data-do="back">OK</button></div>' : '';
-      el.innerHTML = pic + '<div class="cards">' + settings + confirm + warn + '</div>';
+      var lastHost = ''; try { lastHost = (localStorage.getItem('hotpot.host') || '').replace(/[^A-Za-z0-9.:\-]/g, '').slice(0, 60); } catch (e){}
+      var together = '<div class="card hp-paper" data-card="together"><h2>Play together</h2>' +
+        '<p>In your home network: one of you opens the restaurant, the others join it.</p>' +
+        '<button data-do="host">Open my restaurant for others</button>' +
+        '<p class="small" data-net="hosting"></p>' +
+        '<label>The host\u2019s address <input type="text" data-net="addr" maxlength="60" placeholder="192.168.1.20" value="' + lastHost + '"></label>' +
+        '<button data-do="join">Join</button>' +
+        '<p class="small" data-net="status"></p>' +
+        '<button data-do="back">Back</button></div>';
+      el.innerHTML = pic + (netApi ? '<div class="tag-btn" data-do="together">Play together</div>' : '') + '<div class="cards">' + settings + confirm + warn + together + '</div>';
       if (!saved){ var cb = el.querySelector('[data-do=continue]'); cb.classList.add('off'); cb.title = 'No saved restaurant yet'; }
       function card(name){ el.querySelectorAll('.card').forEach(function(c){ c.classList.toggle('on', c.getAttribute('data-card') === name); }); el.querySelector('.pic').style.filter = name ? 'brightness(.55)' : ''; }
       el.addEventListener('input', function(e){
@@ -5364,7 +5626,18 @@
           var cv = document.querySelector('canvas');
           try { var lock = cv && cv.requestPointerLock && cv.requestPointerLock(); if (lock && lock.catch) lock.catch(function(){}); } catch (err){}
         }
-        if (what === 'settings') card(what);
+        if (what === 'settings' || what === 'together') card(what);
+        else if (what === 'host'){
+          var hostP = el.querySelector('[data-net=hosting]'); hostP.textContent = 'Opening\u2026';
+          mpHost(function(res){ hostP.textContent = res && res.ok ? 'Open. The others type in: ' + ((res.addresses || []).join(' or ') || 'this computer\u2019s address') + '. Now go back and choose Continue or New Game.' : 'That did not work (' + (res && res.error || 'no answer') + ').'; });
+        }
+        else if (what === 'join'){
+          var addr = (el.querySelector('[data-net=addr]').value || '').trim(), statP = el.querySelector('[data-net=status]');
+          if (!addr){ statP.textContent = 'Type in the address the host sees on this card.'; return; }
+          try { localStorage.setItem('hotpot.host', addr); } catch (e2){}
+          statP.textContent = 'Connecting\u2026';
+          mpJoin(addr, function(res){ statP.textContent = res && res.ok ? 'Connected \u2013 the restaurant is coming\u2026' : 'No connection (' + (res && res.error || 'no answer') + '). Is the address right, and has the host opened the restaurant?'; });
+        }
         else if (what === 'back') card(null);
         else if (what === 'quit') window.close();
         else if (what === 'continue'){ if (saved) go('continue'); }
@@ -5484,7 +5757,7 @@
         });
         if (phys){ syncResting(); syncFigures(false); }
         state.bowls = RULES.bowls + (state.owned.bowls ? SHOP_EFFECT.bowls : 0);
-        lastThrow = -1e9; lastHit = null; play.setCarry(null); shown.carry = null; note.t = 0;
+        lastThrow = -1e9; lastHit = null; play.setCarry(null); shown.carry = null; note.t = 0; delete state.floorPick;
         return true;
       },
       debugGive: function(kind){
@@ -5502,6 +5775,11 @@
         it.cut = { a: a, b: b, done: true, q: 0.8 }; return id;
       },
       debugCarry: function(){ var it = carried(); return it ? { kind: it.kind, throwable: canThrow(it) } : null; },
+      debugNet: function(cmd, a){
+        if (cmd === 'host'){ mpHost(function(res){ mp.debug = res; }); return true; }
+        if (cmd === 'join'){ mpJoin(a || '127.0.0.1', function(res){ mp.debug = res; }); return true; }
+        return { role: mp.role, me: mp.me, live: mp.live, seq: mp.seq, res: mp.debug || null, others: mpOthers(), carry: state.carry, players: Object.keys(mp.players).map(function(k){ var P = mp.players[k]; return { id: k, ready: P.ready, carry: P.carry, x: P.x, z: P.z, ack: P.ack }; }) };
+      },
       debugThrow: function(c){ return throwNow(c); },
       debugFlying: function(){ return Object.keys(falling).map(function(id){ var b = falling[id].body; return { id: +id, v: [b.velocity.x, b.velocity.y, b.velocity.z], p: [b.position.x, b.position.y, b.position.z] }; }); },
       debugPreview: function(c){ return preview(c); },

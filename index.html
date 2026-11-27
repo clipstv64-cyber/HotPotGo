@@ -589,6 +589,7 @@
           },
           getEntrance: function(){ return decor && decor.entrance; },
           getWaiter: function(){ return waiterApi; }, getCleaner: function(){ return cleanerApi; },
+          remote: remoteApi,   // (the other cooks' figures, playing together)
           getObstacles: function(){ return obstacles; },   // (the furniture's boxes: what falling things land on)
           getMovables: function(){ return decor && decor.movables ? decor.movables : []; },   // (decor.js: what can be moved)
           // the tables with their chairs: where each stands, how much room it takes, moving it
@@ -3130,6 +3131,34 @@
       w.bone = bone; ready(w);   // (only now: measured and standing)
     }, function(err){ console.error('Could not load ' + url + ':', err); });
   }
+  // ---- the other cooks (playing together): a second chef each, walking where their player walks ----
+  var remotes = {};
+  var remoteApi = {
+    set: function(id, x, z, ry, moving, dt){
+      var r = remotes[id];
+      if (!r){
+        r = remotes[id] = { w: null, x: x, z: z, ry: ry };
+        if (staffLoader) loadStaff(staffLoader, CHEF_GLB_URL, { height: 2.4 }, null, function(w){
+          if (remotes[id] !== r){ scene.remove(w.group); return; }   // (gone again meanwhile)
+          r.w = w; w.group.position.set(r.x, 0, r.z); w.group.rotation.y = r.ry; w.group.visible = true;
+        });
+        return;
+      }
+      r.x = x; r.z = z; r.ry = ry;
+      var w = r.w; if (!w) return;
+      var g = w.group, dx = x - g.position.x, dz = z - g.position.z, d = Math.hypot(dx, dz), k = 1 - Math.exp(-12 * dt);
+      if (d > 3){ g.position.x = x; g.position.z = z; } else { g.position.x += dx * k; g.position.z += dz * k; }
+      g.rotation.y += shortestAngle(ry - g.rotation.y) * Math.min(1, dt * 10);
+      var walking = moving || d > 0.1;
+      if (w.walk){
+        if (walking){ w.walk.paused = false; w.mixer.update(dt); r.still = false; }
+        else if (!r.still){ w.walk.time = w.stand; w.walk.paused = true; w.mixer.update(0); r.still = true; }
+      }
+    },
+    remove: function(id){ var r = remotes[id]; if (!r) return; delete remotes[id]; if (r.w) scene.remove(r.w.group); },
+    pos: function(id){ var r = remotes[id]; return r && r.w ? r.w.group.position : null; },
+    ready: function(id){ return !!(remotes[id] && remotes[id].w); }
+  };
   function loadWaiter(loader){
     loadStaff(loader, WAITER_GLB_URL, WAITER, function(m){ try { relaxSkirt(m, 0.42, 0.98, 0.5, 'mixamorig', { near: 0.45, far: 0.6 }); } catch (e){ console.error('Loosening the apron failed:', e); } },
               function(w){ waiter = w; });
