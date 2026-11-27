@@ -756,6 +756,7 @@
     //         out.pos (where the grip point is), out.dir, out.up (world) and returns true;
     //         the arm then follows the tool as far as it reaches. Otherwise the tool follows the hand.
     var carry = null, carryW = 0, carryOpts = { half: 0.17, fwd: 0.42, drop: -0.16, grip: 0.04, back: 0 };
+    var carryHidden = false;   // (the thing is shown big in the view instead: restaurant.js, the tool in hand)
     function setCarry(obj, opts){
       if (carry) root.remove(carry.obj);
       if (!carry || carry.obj !== obj){ hadLed = false; toolLead = 0; }
@@ -764,7 +765,7 @@
     }
     function handsFree(){ return !carry && hold.arms <= 0 && (broomAt === 'closet' || broomAt === 'floor'); }
     function poseCarry(b, chef, dt, th){
-      carryW = clamp(carryW + (carry ? 5 : -4) * dt); poseDt = Math.min(0.1, dt);
+      carryW = clamp(carryW + (carry && !carryHidden ? 5 : -4) * dt);   // (hidden: the arms down, nothing in the hands) poseDt = Math.min(0.1, dt);
       var kneeling = !!(carry && carryOpts.kneel && carryOpts.kneel());
       kneelW = clamp(kneelW + (kneeling ? 2.6 : -3.2) * poseDt);
       if (carryW <= 0 && kneelW <= 0) return;
@@ -796,7 +797,7 @@
         setWorldQuat(a[2], new T.Quaternion().setFromRotationMatrix(basisA.multiply(basisB.transpose())));
         twistForearm(a[1], g);
       });
-      if (carry){ carry.obj.visible = true; carry.obj.position.copy(c); carry.obj.rotation.set(0, th + (o.yaw || 0), 0); }
+      if (carry){ carry.obj.visible = !carryHidden; carry.obj.position.copy(c); carry.obj.rotation.set(0, th + (o.yaw || 0), 0); }
       finishCarry(b, chef, head0);
     }
     // fade between the animation's pose and the carrying pose
@@ -879,7 +880,7 @@
       basisA.makeBasis(dir, up, V().crossVectors(dir, up));
       basisB.makeBasis(o.dir, o.up, V().crossVectors(o.dir, o.up));
       var q = new T.Quaternion().setFromRotationMatrix(basisA.multiply(basisB.transpose()));
-      carry.obj.visible = true;
+      carry.obj.visible = !carryHidden;
       carry.obj.quaternion.copy(q);
       carry.obj.position.copy(at).sub(grip.applyQuaternion(q));
       if (o.grip2 && b.lGrip){   // the other hand further along the handle
@@ -1236,7 +1237,7 @@
     return {
       interact: interact, grab: grab, click: click,
       // holding with the mouse button: what happens when it is let go, whether something is held that way, what is in focus
-      onLetGo: function(fn){ releasers.push(fn); }, extraRing: function(fn){ extraRing = fn; }, holdInfo: function(fn){ holdInfo = fn; }, focusNow: function(){ return findFocus(); }, debugLetGo: function(){ pressed = true; letGo(); }, root: root, update: update, getStains: getStains, setStains: setStains, spill: spill, cleanStain: cleanStain, broomCopy: broomCopy, afterAnimation: afterAnimation,
+      onLetGo: function(fn){ releasers.push(fn); }, hideCarry: function(h){ carryHidden = !!h; if (carry) carry.obj.visible = !h; }, extraRing: function(fn){ extraRing = fn; }, holdInfo: function(fn){ holdInfo = fn; }, focusNow: function(){ return findFocus(); }, debugLetGo: function(){ pressed = true; letGo(); }, root: root, update: update, getStains: getStains, setStains: setStains, spill: spill, cleanStain: cleanStain, broomCopy: broomCopy, afterAnimation: afterAnimation,
       isHolding: function(){ return holding; },
       // for the other parts of the game (restaurant.js)
       addInteractables: function(fn){ moreInteractables.push(fn); },

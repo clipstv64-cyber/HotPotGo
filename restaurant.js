@@ -3858,7 +3858,7 @@
       var it = carried(), kind = it && HAND_TOOL[it.kind] ? it.kind : null, src = kind && objs[it.id] && objs[it.id].obj;
       var away = dipping || laying || wiping || hold || pc || (ctx.seat && ctx.seat.active());
       var key = src ? it.id + '/' + src.uuid : null;
-      if (handTool && handTool.key !== key){ handAt.remove(handTool.g); handTool = null; }
+      if (handTool && handTool.key !== key){ handAt.remove(handTool.g); handTool = null; if (play.hideCarry) play.hideCarry(false); }   // (the real one shown again)
       if (!src) return;
       handStage();
       if (!handTool){
@@ -3870,9 +3870,10 @@
         var pivot = new T.Group(); pivot.add(copy); pivot.rotation.set(cfg.rot[0], cfg.rot[1], cfg.rot[2]);
         var g = new T.Group(); g.add(pivot); g.scale.setScalar(cfg.size / Math.max(size.x, size.y, size.z, 0.01));
         copy.traverse(function(o){ if (o.isMesh){ o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } });
-        handAt.add(g); handTool = { kind: kind, key: key, g: g, pivot: pivot };
+        handAt.add(g); handTool = { kind: kind, key: key, g: g, pivot: pivot, src: src };
       }
       handTool.g.visible = !away;
+      if (play.hideCarry) play.hideCarry(!away);   // (one tool at a time: the real one, in his hands, only while it works in the room)
       if (away) return;
       handT += dt; handSwing = Math.max(0, handSwing - dt);
       var cfg2 = HAND_TOOL[kind], walk = ctx.isMoving() ? 1 : 0, P = cfg2.pos;
@@ -5095,7 +5096,7 @@
       cjob = null; cSkip = {}; cLook = 0; if (ctx.getCleaner && ctx.getCleaner().ready()) ctx.getCleaner().show(false);   // (the cleaner at his place again)
       Object.keys(spillMeshes).forEach(function(id){ var m = spillMeshes[id]; root.remove(m); m.geometry.dispose(); m.material.dispose(); delete spillMeshes[id]; });   // (the loaded game's spills are drawn anew)
       closePC(); shown.delivered = undefined; shown.stars = null; shownSurf = { walls: {}, floor: {} };
-      if (handTool){ handAt.remove(handTool.g); handTool = null; }
+      if (handTool){ handAt.remove(handTool.g); handTool = null; if (play.hideCarry) play.hideCarry(false); }
       rolling = null; dipping = null; if (laying) stopLaying(); Object.keys(partial).forEach(function(id){ ctx.surfaces.strokes(id, null, []); }); partial = {}; shownPart = {}; tiling = null;
       Object.keys(views).forEach(function(id){ views[id].review = undefined; });   // (their reviews are the loaded game's)
       if (ctx.seat && ctx.seat.reset) ctx.seat.reset();   // (not sitting in a loaded game)
