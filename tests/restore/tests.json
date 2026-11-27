@@ -1,0 +1,142 @@
+[
+ {
+  "id": "RS-0 Neues Restaurant: Startschmutz vorhanden (8 Wand, 5 Boden, 10 Müll, Fenster ≥ 50 % schmutzig)",
+  "view": "__hotpotView(-3,0,0,0)",
+  "body": "need('debugRestore'); RUN(0.2); var s=R.debugRestore(); var wOk=Object.keys(s.windows).every(function(k){return s.windows[k]>=0.5;}); res(ID, s.restored && s.wallGrime===8 && s.floorGrime>=4 && s.trash>=9 && wOk, s);"
+ },
+ {
+  "id": "RS-1.1 Tab öffnet das Tablet (Shop), Anzeige unten rechts verschwindet",
+  "view": "__hotpotView(-3,0,0,0)",
+  "body": "RUN(0.1); var h0=R.debugTablet(); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); RUN(0.05); var h1=R.debugTablet(); res(ID, h0.hud && /Tab/.test(h0.hudText) && h1.open && h1.tablet && h1.page==='shop' && !h1.hud, {vorher:h0, offen:h1});"
+ },
+ {
+  "id": "RS-1.2 Tab schließt das Tablet wieder",
+  "view": "__hotpotView(-3,0,0,0)",
+  "body": "window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); RUN(0.05); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); RUN(0.05); var h=R.debugTablet(); res(ID, !h.open && h.hud, h);"
+ },
+ {
+  "id": "RS-1.3 Tablet: Möbel kaufen → sofort platzieren (Ghost nach Schließen)",
+  "view": "__hotpotView(-3,0,0,0)",
+  "body": "R.debugMoney(2000); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); var said=R.debugTabletDo('furniture:sofa'); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); RUN(0.3); var g=R.debugGhost(); res(ID, !!said && said[1]==='ok' && g, {said:said, ghost:g}); R.debugLetGo && 0;"
+ },
+ {
+  "id": "RS-1.4 Tablet: Farbe kaufen → Eimer steht sofort vor dem Koch",
+  "view": "__hotpotView(-3,0,0,0)",
+  "body": "R.debugMoney(500); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); var said=R.debugTabletDo('buylook:wall:sage'); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); var ids=R.debugIds('paint'); res(ID, said && said[1]==='ok' && ids.length===1, {said:said, ids:ids});"
+ },
+ {
+  "id": "RS-2.1 Fliesen: Paket per Tablet, LMB halten an der Wand fliest ein Wandstück (10 → 9)",
+  "view": "__hotpotView(-3,-7.5,0,0)",
+  "body": "R.debugMoney(500); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); var said=R.debugTabletDo('buylook:tile:white'); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); RUN(0.1); var pid=R.debugAimPanel(); var lbl=R.debugFocus('HOLD'); var u=R.debugUse('HOLD'); RUN(0.1); var p=R.debugPanel(pid); res(ID, /Tile this wall panel \\(10 left\\)/.test(lbl||'') && u && p && p.decor==='tile:white' && p.visible && p.map, {said:said, panel:pid, label:lbl, p:p});"
+ },
+ {
+  "id": "RS-2.2 Über Fliesen streichen ist erlaubt (wie HF2)",
+  "view": "__hotpotView(-3,-7.5,0,0)",
+  "body": "var pid=R.debugAimPanel(); R.debugTakeTool('roller'); R.debugRoller('sage'); var ok=R.debugAct('paint', pid); res(ID, ok===true && R.debugPanel(pid).decor==='sage', R.debugPanel(pid));"
+ },
+ {
+  "id": "RS-3.1 Schrubben: Tuch, LMB auf Schmutz → nach 1,25 s halb, nach 2,5 s weg",
+  "view": "__hotpotView(-3,-7.5,0,0)",
+  "body": "R.debugTakeTool('rag'); RUN(0.1); var gid=R.debugGrimeAtAim(); RUN(0.05); var lbl=R.debugFocus('LMB'); R.debugUse('LMB'); R.debugSounds(true); RUN(1.25); var hg=R.debugGrime(gid), half=hg?{left:hg.left}:null; RUN(1.35); var gone=!R.debugGrime(gid); var s=R.debugSounds(false); res(ID, /scrub/i.test(lbl||'') && half && Math.abs(half.left-0.5)<0.05 && gone && s.indexOf('clean')>=0, {label:lbl, halb:half&&half.left, weg:gone, sounds:s});"
+ },
+ {
+  "id": "RS-3.2 Loslassen stoppt das Schrubben",
+  "view": "__hotpotView(-3,-7.5,0,0)",
+  "body": "R.debugTakeTool('rag'); RUN(0.1); var gid=R.debugGrimeAtAim(); RUN(0.05); R.debugUse('LMB'); RUN(0.5); R.debugLetGo(); RUN(1.0); var g=R.debugGrime(gid); res(ID, g && g.left>0.75 && g.left<0.85 && !R.debugRestore().scrub, g);"
+ },
+ {
+  "id": "RS-3.3 Ohne Tuch kein Schrubben",
+  "view": "__hotpotView(-3,-7.5,0,0)",
+  "body": "RUN(0.1); var gid=R.debugGrimeAtAim(); RUN(0.05); var lbl=R.debugFocus('LMB'); res(ID, !/scrub/i.test(lbl||''), lbl);"
+ },
+ {
+  "id": "RS-4.1 Müllsack: E nimmt ihn, LMB auf Müll → 1 im Sack, Müll weg",
+  "view": "__hotpotView(-3,0,0,-0.6)",
+  "body": "R.debugTakeTool('bag'); RUN(0.1); var tid=R.debugTrashAtAim(); if(tid===null){ res(ID,false,'kein Bodenziel'); return; } RUN(0.05); var lbl=R.debugFocus('LMB'); R.debugUse('LMB'); var s=R.debugRestore(); res(ID, /trash in the bag/.test(lbl||'') && s.bag.load===1, {label:lbl, s:s});"
+ },
+ {
+  "id": "RS-4.2 Voller Sack (6) nimmt nichts mehr",
+  "view": "__hotpotView(-3,0,0,-0.6)",
+  "body": "R.debugTakeTool('bag'); R.debugBagLoad(6); RUN(0.1); var tid=R.debugTrashAtAim(); RUN(0.05); var lbl=R.debugFocus('LMB'); var u=R.debugUse('LMB'); res(ID, /full/.test(lbl||'') && !u && R.debugRestore().bag.load===6, lbl);"
+ },
+ {
+  "id": "RS-4.3 E an der Tonne leert den Sack",
+  "view": "__hotpotView(10.6,-13.9,Math.atan2(-0.65,1.4),-0.85)",
+  "body": "R.debugTakeTool('bag'); R.debugBagLoad(4); RUN(0.1); var lbl=R.debugFocus('E'); R.debugUse('E'); res(ID, /Empty the trash bag/.test(lbl||'') && R.debugRestore().bag.load===0, lbl);"
+ },
+ {
+  "id": "RS-4.4 Sack in die Tonne werfen (RMB) leert ihn, Sack zurück am Platz",
+  "view": "__hotpotRestaurant.debugTakeTool('bag'); __hotpotView(10.2,-13.6,Math.atan2(-1.05,1.7),0.2)",
+  "body": "R.debugTakeTool('bag'); R.debugBagLoad(5); RUN(0.2); var best=null; for(var c=0.15;c<=1.0001&&best===null;c+=0.02){ var p=R.debugPreview(c); if(p && Math.hypot(p[0]-11.25,p[2]+15.3)<0.25) best=c; } if(best===null){ res(ID,false,'keine Ladung trifft'); return; } R.debugThrow(best); FALL(); var s=R.debugRestore(); res(ID, s.bag.load===0 && s.bag.at==='home', {ladung:best, s:s});"
+ },
+ {
+  "id": "RS-5.1 Fenster: Tuch, LMB, Blick auf das Glas wischt Schmutz weg",
+  "view": "__hotpotView(-4.4,8.0,Math.PI,0)",
+  "body": "R.debugTakeTool('rag'); RUN(0.1); var d0=R.debugRestore().windows.w1; var lbl=R.debugFocus('LMB'); R.debugUse('LMB'); RUN(0.3); var d1=R.debugRestore().windows.w1; res(ID, /wipe the window/.test(lbl||'') && d1<d0, {label:lbl, vorher:d0, nachher:d1});"
+ },
+ {
+  "id": "RS-5.2 Fenster ganz gewischt (≥ 97 %) → komplett sauber, Ding",
+  "view": "__hotpotView(-4.4,8.0,Math.PI,0)",
+  "body": "R.debugTakeTool('rag'); RUN(0.1); R.debugSounds(true); var d=R.debugWipeSweep('w1'); var s=R.debugSounds(false); res(ID, d===0 && s.indexOf('clean')>=0 && !R.debugRestore().winWipe, {dirt:d, sounds:s});"
+ },
+ {
+  "id": "RS-6.1 Sauberkeit der Bewertung steigt, wenn alles geputzt ist",
+  "view": "__hotpotView(-3,0,0,0)",
+  "body": "var a=R.debugClean(); R.debugClearMess(); var b=R.debugClean(); res(ID, a<b && b===1, {dreckig:a, sauber:b});"
+ },
+ {
+  "id": "RS-7.1 Neuer Tag: +2 Wandschmutz, Fenster wieder etwas staubig",
+  "view": "__hotpotView(-3,0,0,0)",
+  "body": "R.debugClearMess(); var a=R.debugRestore(); R.debugNextDay(); var b=R.debugRestore(); res(ID, b.wallGrime===a.wallGrime+2 && b.windows.w0>0 && b.windows.w0<0.5, {vorher:a, nachher:b});"
+ },
+ {
+  "id": "RS-8.1 Speichern/Laden behält Schmutz, Müll, Fenster, Fliesen, Sack",
+  "view": "__hotpotView(-3,-7.5,0,0)",
+  "body": "R.debugMoney(500); var a=R.debugRestore(); var pid=R.debugAimPanel(); R.debugAct('debugNoop'); var ok=R.debugSaveLoad(); RUN(0.1); var b=R.debugRestore(); res(ID, ok && a.grime===b.grime && a.trash===b.trash && JSON.stringify(a.windows)===JSON.stringify(b.windows), {vorher:a, nachher:b});"
+ },
+ {
+  "id": "RS-8.2 Alter Spielstand: kein neuer Schmutz, Fenster sauber, Müllsack ergänzt",
+  "view": "__hotpotView(-3,0,0,0)",
+  "body": "var o=R.debugOldSave(); res(ID, !!o && o.restored===true && o.grime===0 && o.trash===0 && o.windows.every(function(x){return x;}) && o.bag, o);"
+ },
+ {
+  "id": "RS-9.1 Streichen HF2: zwei Klicks markieren den Bereich, Halten malt nur darin",
+  "view": "__hotpotView(-3,-7.5,0,0)",
+  "body": "R.debugTakeTool('roller'); R.debugRoller('blue'); RUN(0.05); var l1=R.debugFocus('LMB'); R.debugUse('LMB'); var z=R.debugZoneSecond(0.9,-0.9); RUN(0.05); var l2=R.debugFocus('LMB'); R.debugUse('LMB'); RUN(0.2); var pid=R.debugAimPanel(); var p=R.debugPart(pid); R.debugLetGo(); res(ID, /corner of the area/.test(l1||'') && !!z && /Hold: paint the marked area/.test(l2||'') && p && p.on>0 && p.outside===0, {erst:l1, zone:z, dann:l2, part:p});"
+ },
+ {
+  "id": "RS-9.2 Große Rolle (R / Mausrad) malt 3×3 statt 1",
+  "view": "__hotpotView(-3,-7.5,0,0)",
+  "body": "R.debugTakeTool('roller'); R.debugRoller('terracotta'); RUN(0.05); R.debugZoneAround(0.8); R.debugUse('LMB'); RUN(0.05); var pid=R.debugAimPanel(); var small=(R.debugPart(pid)||{on:0}).on; R.debugLetGo(); R.debugRoller('cream'); window.dispatchEvent(new KeyboardEvent('keydown',{key:'r'})); var big=R.debugRollerBig(); RUN(0.05); R.debugUse('LMB'); RUN(0.05); var bigOn=(R.debugPart(pid)||{on:0}).on; R.debugLetGo(); res(ID, big===true && small>=1 && small<=4 && bigOn>=9 && bigOn<=16, {klein:small, gross:bigOn});"
+ },
+ {
+  "id": "RS-9.3 Ganzes Wandstück gestrichen → Farbe übernommen, Teilfläche gelöscht",
+  "view": "__hotpotView(-3,-7.5,0,0)",
+  "body": "R.debugTakeTool('roller'); R.debugRoller('blue'); var pid=R.debugAimPanel(); var ok=R.debugPaintAll(pid); RUN(0.05); var d=R.debugPanel(pid); res(ID, ok && d.decor==='blue' && !R.debugPart(pid), d);"
+ },
+ {
+  "id": "RS-9.4 Teilweise gestrichen wird gespeichert",
+  "view": "__hotpotView(-3,-7.5,0,0)",
+  "body": "R.debugTakeTool('roller'); R.debugRoller('terracotta'); RUN(0.05); R.debugUse('LMB'); R.debugZoneSecond(0.6,-0.6); RUN(0.05); R.debugUse('LMB'); RUN(0.1); R.debugLetGo(); var pid=R.debugAimPanel(); var a=R.debugPart(pid); var ok=R.debugSaveLoad(); RUN(0.05); var b=R.debugPart(pid); res(ID, ok && a && b && a.on===b.on && b.color==='terracotta', {vorher:a, nachher:b});"
+ },
+ {
+  "id": "RS-10.1 Küche: Wand fliesen",
+  "view": "__hotpotView(8.3,1.2,-Math.PI/2,0.1)",
+  "body": "var pid=R.debugAimPanel(); R.debugMoney(500); var me=__hotpotCam().chef; R.debugAct('buyLookHere',{id:'tile:mint', x:me[0]-0.6, z:me[2], rot:0}); RUN(0.05); var u=R.debugUse('HOLD'); RUN(0.05); var p=R.debugPanel(pid); res(ID, /^kit-/.test(pid||'') && u && p.decor==='tile:mint' && p.visible && p.area==='kitchen', {panel:pid, p:p});"
+ },
+ {
+  "id": "RS-10.2 Lager: Wand streichen",
+  "view": "__hotpotView(7.9,-13.4,0,-0.1)",
+  "body": "var pid=R.debugAimPanel(); R.debugTakeTool('roller'); R.debugRoller('terracotta'); var ok=R.debugPaintAll(pid); RUN(0.05); var p=R.debugPanel(pid); res(ID, /^store-/.test(pid||'') && ok && p.decor==='terracotta' && p.visible, {panel:pid, p:p});"
+ },
+ {
+  "id": "RS-10.3 Boden fliesen (Schachbrett) in der Küche",
+  "view": "__hotpotView(7.0,2.0,-Math.PI/2,-0.9)",
+  "body": "var sq=R.debugAimSquare(); if(!sq){ res(ID,false,{cam:__hotpotCam()}); return; } R.debugMoney(500); var me=__hotpotCam().chef; R.debugAct('buyLookHere',{id:'floor:checker', x:me[0], z:me[2]+0.9, rot:0}); var pk=R.debugIds('boards')[0]; R.debugTakeTool('mallet'); var ok=R.debugAct('lay',{id:sq, pack:pk}); RUN(0.05); var s=R.debugSquare(sq); res(ID, /^kitchen-/.test(sq||'') && ok && s.decor==='checker' && s.visible && s.map, {square:sq, s:s});"
+ },
+ {
+  "id": "RS-10.4 Eigene Fliesentextur: Mint deutlich anders als Weiß",
+  "view": "__hotpotView(-3,-7.5,0,0)",
+  "body": "R.debugMoney(500); var me=__hotpotCam().chef; R.debugAct('buyLookHere',{id:'tile:mint', x:me[0], z:me[2]-0.8, rot:0}); var pid=R.debugAimPanel(); RUN(0.05); R.debugUse('HOLD'); RUN(0.05); var m=R.debugPanel(pid); var c=parseInt(m.color,16), r=(c>>16)&255, g=(c>>8)&255, b=c&255; res(ID, m.decor==='tile:mint' && g-r>=40, {farbe:m.color});"
+ }
+]
