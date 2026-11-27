@@ -1113,6 +1113,7 @@
     var wheelLogged = 0;
     window.addEventListener('wheel', function(e){ var now = performance.now(); if (now - wheelLogged < 250) return; wheelLogged = now; hpLog('wheel', e.deltaY, e.deltaX, e.deltaMode, 'locked', document.pointerLockElement === canvas); }, true);
     var releasers = [], holdInfo = function(){ return false; }, pressed = false, charging = null;   // charging: { it, t }
+    var extraRing = function(){ return null; };   // (a throw being charged: restaurant.js tells how far, 0 .. 1)
     function letGo(){ if (!charging || charging.key !== 'E') charging = null; if (!pressed) return; pressed = false; releasers.forEach(function(fn){ fn(); }); }
     function stepCharge(dt){
       if (charging && (charging.key === 'E' ? eHeld : pressed)){
@@ -1120,7 +1121,8 @@
         if (!fk || fk.label !== charging.it.label || fk.obj !== charging.it.obj) charging = null;   // (looked away, or at another one)
         else if ((charging.t += dt) >= charging.it.charge){ var u = charging.it; charging = null; hpLog('ring full:', u.label); if (u.use) u.use(); }
       } else charging = null;
-      var p = charging ? Math.min(1, charging.t / charging.it.charge) : 0;
+      var p = charging ? Math.min(1, charging.t / charging.it.charge) : 0, xr = charging ? null : extraRing();
+      if (xr !== null && xr !== undefined){ ring.classList.add('on'); ring.style.background = 'conic-gradient(rgba(255,241,196,.95) ' + (xr * 360).toFixed(1) + 'deg, rgba(255,255,255,.22) 0)'; return; }
       ring.classList.toggle('on', !!charging);
       if (charging) ring.style.background = 'conic-gradient(rgba(255,241,196,.95) ' + (p * 360).toFixed(1) + 'deg, rgba(255,255,255,.22) 0)';
     }
@@ -1229,7 +1231,7 @@
     return {
       interact: interact, grab: grab, click: click,
       // holding with the mouse button: what happens when it is let go, whether something is held that way, what is in focus
-      onLetGo: function(fn){ releasers.push(fn); }, holdInfo: function(fn){ holdInfo = fn; }, focusNow: function(){ return findFocus(); }, debugLetGo: function(){ pressed = true; letGo(); }, root: root, update: update, getStains: getStains, setStains: setStains, spill: spill, cleanStain: cleanStain, broomCopy: broomCopy, afterAnimation: afterAnimation,
+      onLetGo: function(fn){ releasers.push(fn); }, extraRing: function(fn){ extraRing = fn; }, holdInfo: function(fn){ holdInfo = fn; }, focusNow: function(){ return findFocus(); }, debugLetGo: function(){ pressed = true; letGo(); }, root: root, update: update, getStains: getStains, setStains: setStains, spill: spill, cleanStain: cleanStain, broomCopy: broomCopy, afterAnimation: afterAnimation,
       isHolding: function(){ return holding; },
       // for the other parts of the game (restaurant.js)
       addInteractables: function(fn){ moreInteractables.push(fn); },

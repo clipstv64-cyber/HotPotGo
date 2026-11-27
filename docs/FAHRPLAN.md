@@ -100,7 +100,17 @@ Phase 1 ist vollständig (der Kühlschrank hat seit dem 25.11.2026 eine Aufgabe:
   Maustaste vor sich; lässt man los, kommt es an die Stelle, auf die man schaut (Brett,
   Kiste, Schüsselstapel, Theke, Kühlschrank; mit dem Mausrad dreht man es), sonst fällt es mit echter Physik und bleibt
   liegen, wo es landet (in den Topf gefallenes geschnittenes Gemüse ist im Topf, eine Schüssel
-  vor dem wartenden Gast ist serviert). Kochen (schneiden, rühren, gießen, würzen) bleibt auf
+  vor dem wartenden Gast ist serviert). Werfen (Wunsch vom 27.11.2026, nach dem Vorbild R.E.P.O., ohne Gewicht):
+  hält man Gemüse, Wurst oder eine leere/schmutzige Schüssel mit der linken Maustaste, lädt die rechte Maustaste
+  einen Wurf (Ring füllt sich in 0,7 s, ein Ring am Boden zeigt den Landepunkt), Loslassen wirft (2 bis 6 m/s);
+  volle Schüsseln, Pakete, Eimer und Werkzeuge wirft man nicht. Ein getroffener wartender Gast verliert etwas
+  Geduld. Liegende Dinge fangen Fallendes auf (man kann stapeln). Restaurieren wie in House Flipper (Wunsch vom
+  27.11.2026, siehe docs/restore/PRUEFBERICHT.md): Tab öffnet überall das Tablet (Anzeige unten rechts) mit dem
+  Büro-Programm; dort Gekauftes (Farbe, Dielen, Wandfliesen) steht sofort vor dem Koch, Möbel gehen sofort in die
+  Platzierung. Wandfliesen: Paket in der Nähe, linke Maustaste an einem Wandstück halten. Schmutz an Wand und Boden:
+  mit dem Tuch linke Maustaste halten. Müll: Müllsack aus der Putzkammer, Linksklick auf Müll, E an der Tonne oder
+  den Sack hineinwerfen. Drei Fenster in der Vorderwand: mit dem Tuch linke Maustaste halten und mit dem Blick über
+  den Schmutz fahren. Neue Restaurants beginnen schmutzig; alte Spielstände nicht. Kochen (schneiden, rühren, gießen, würzen) bleibt auf
   der Maustaste. Werkzeuge (Messer, Krug, Streuer, Rolle, Hammer, Tuch, Besen) nimmt man mit
   E. Große Dinge (Pflanze, Garderobe, Spielautomat, Kisten, Regale und Möbel in den
   Hinterzimmern, die Regale mit Gläsern und Gemüse in der Küche, Tische, Stühle, gekaufte
@@ -159,6 +169,10 @@ Phase 1 ist vollständig (der Kühlschrank hat seit dem 25.11.2026 eine Aufgabe:
   der Boden in Felder. Farbe und Dielen kommen als Lieferung ins Lager (höchstens vier auf einmal),
   man trägt sie in den Gastraum und stellt sie auf den Boden (F). Werkzeug liegt im Lager neben der
   Tür: die Farbrolle an der Wand, der Gummihammer davor.
+  - **Geändert 27.11.2026 (wie House Flipper 2):** Mit der Rolle zwei Ecken auf der Wand anklicken (Bereich), dann
+    linke Maustaste halten und mit dem Blick über den Bereich fahren; R/Mausrad: kleine oder große Rolle; F löscht den
+    Bereich; Teilflächen bleiben gespeichert. Auch Küche und Lager; Bodenfliesen (Schachbrett, Terrakotta, Weiß).
+    Die folgende alte Beschreibung gilt nur noch fürs Eintauchen:
   - Streichen: Die Rolle wird mit E in den Eimer getaucht (sie färbt sich), dann mit gedrückter
     linker Maustaste an der Wand mit der Maus hoch, runter und zur Seite geführt. Wo sie war, ist
     Farbe. Ein Eintauchen reicht für ein Wandstück, ein Eimer für acht. Ein Stück gilt bei 97 %

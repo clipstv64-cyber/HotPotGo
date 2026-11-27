@@ -1,0 +1,147 @@
+[
+ {
+  "id": "AK-1.1 Konfiguration RULES.carry vollständig",
+  "view": "__hotpotView(-3,0,0,0.5)",
+  "body": "need('debugRules'); var c=R.debugRules.carry; res(ID, !!c && ['throwKinds','throwMin','throwMax','chargeTime','minCharge','lift','cooldown','hitPatience'].every(function(k){return k in c;}), c && Object.keys(c));"
+ },
+ {
+  "id": "AK-3.1 Schüssel ist werfbar",
+  "view": "__hotpotView(-3,0,0,0.3)",
+  "body": "need('debugThrow'); R.debugAct('takeBowl'); RUN(0.2); var a=R.debugThrow(1); FALL(); res(ID, a===true, a);"
+ },
+ {
+  "id": "AK-3.2 Abwurfgeschwindigkeit = 2 + 4·Ladung (±0,05 m/s)",
+  "view": "__hotpotView(-3,6,Math.PI,0)",
+  "body": "need('debugFlying'); var out=[]; [0.15,0.5,1].forEach(function(ch){ R.debugGive('potato'); RUN(0.45); R.debugThrow(ch); var f=R.debugFlying()[0]; var v=f?Math.hypot(f.v[0],f.v[1],f.v[2]):-1; out.push([ch,+v.toFixed(3),2+4*ch]); FALL(); }); res(ID, out.every(function(o){return Math.abs(o[1]-o[2])<=0.05;}), out);"
+ },
+ {
+  "id": "AK-3.3 Abwurfwinkel +8° über Blickrichtung (±0,5°)",
+  "view": "__hotpotView(-3,6,Math.PI,0)",
+  "body": "R.debugGive('potato'); RUN(0.45); R.debugThrow(1); var f=R.debugFlying()[0]; var ang=Math.atan2(f.v[1],Math.hypot(f.v[0],f.v[2]))*180/Math.PI; FALL(); res(ID, Math.abs(ang-8)<=0.5, +ang.toFixed(2));"
+ },
+ {
+  "id": "AK-3.4 Unter Mindestladung (0,15) kein Wurf",
+  "view": "__hotpotView(-3,0,0,0.3)",
+  "body": "R.debugGive('potato'); RUN(0.45); var a=R.debugThrow(0.1); res(ID, a===false && R.debugFalling()===0 && !!R.debugCarry(), a);"
+ },
+ {
+  "id": "AK-3.5 Volle Schüssel / Paket / Werkzeug nicht werfbar",
+  "view": "__hotpotView(-3,0,0,0.3)",
+  "body": "var out={}; ['stew','parcel','boards','paint'].forEach(function(k){ R.debugReset(); R.debugGive(k); RUN(0.45); out[k]=R.debugThrow(1); }); res(ID, Object.keys(out).every(function(k){return out[k]===false;}), out);"
+ },
+ {
+  "id": "AK-3.6 Abklingzeit 0,4 s zwischen Würfen",
+  "view": "__hotpotView(-3,0,0,0.3)",
+  "body": "R.debugGive('potato'); RUN(0.45); R.debugThrow(1); R.debugGive('carrot'); var a=R.debugThrow(1); RUN(0.42); var b=R.debugThrow(1); FALL(); res(ID, a===false && b===true, {sofort:a, nach042:b});"
+ },
+ {
+  "id": "AK-3.7 act('throw') lehnt ungültige Argumente ab",
+  "view": "__hotpotView(-3,0,0,0.3)",
+  "body": "R.debugGive('carrot'); RUN(0.45); var bad=[R.debugAct('throw',null),R.debugAct('throw',{dir:[0,0,0],charge:1}),R.debugAct('throw',{dir:[1,0,0],charge:2}),R.debugAct('throw',{dir:[1,0,0],charge:NaN}),R.debugAct('throw',{dir:['x',0,0],charge:1}),R.debugAct('throw',{dir:[1,0,0],charge:0.1})]; res(ID, bad.every(function(b){return b===false;}) && !!R.debugCarry(), bad);"
+ },
+ {
+  "id": "AK-4.1.1 Wurf gegen Wand (vorne) bleibt im Raum",
+  "view": "__hotpotView(-3,9.4,Math.PI,-0.2)",
+  "body": "R.debugGive('potato'); RUN(0.45); R.debugThrow(1); var f=FALL(); var p=f.last; var ok=!!p && p[1]>-10.1 && p[1]<2.2 && p[3]>-10 && p[3]<10 && p[2]>=-0.01; res(ID, ok, p);"
+ },
+ {
+  "id": "AK-4.1.2 Wurf gegen Wand (hinten) bleibt im Raum",
+  "view": "__hotpotView(-3,-9.4,0,-0.2)",
+  "body": "R.debugGive('potato'); RUN(0.45); R.debugThrow(1); var f=FALL(); var p=f.last; var ok=!!p && p[1]>-10.1 && p[1]<2.2 && p[3]>-10 && p[3]<10 && p[2]>=-0.01; res(ID, ok, p);"
+ },
+ {
+  "id": "AK-4.1.3 Wurf gegen Wand (links) bleibt im Raum",
+  "view": "__hotpotView(-9.5,0,Math.PI/2,-0.2)",
+  "body": "R.debugGive('potato'); RUN(0.45); R.debugThrow(1); var f=FALL(); var p=f.last; var ok=!!p && p[1]>-10.1 && p[1]<2.2 && p[3]>-10 && p[3]<10 && p[2]>=-0.01; res(ID, ok, p);"
+ },
+ {
+  "id": "AK-4.1.4 Wurf gegen Wand (rechts/Theke) bleibt im Raum",
+  "view": "__hotpotView(1.5,0,-Math.PI/2,-0.2)",
+  "body": "R.debugGive('potato'); RUN(0.45); R.debugThrow(1); var f=FALL(); var p=f.last; var ok=!!p && p[1]>-10.1 && p[1]<2.2 && p[3]>-10 && p[3]<10 && p[2]>=-0.01; res(ID, ok, p);"
+ },
+ {
+  "id": "AK-4.1.5 Wurf gegen Wand (vorne schräg) bleibt im Raum",
+  "view": "__hotpotView(-3,9.4,Math.PI-0.6,-0.2)",
+  "body": "R.debugGive('potato'); RUN(0.45); R.debugThrow(1); var f=FALL(); var p=f.last; var ok=!!p && p[1]>-10.1 && p[1]<2.2 && p[3]>-10 && p[3]<10 && p[2]>=-0.01; res(ID, ok, p);"
+ },
+ {
+  "id": "AK-4.1.6 Wurf gegen Wand (hinten schräg) bleibt im Raum",
+  "view": "__hotpotView(-3,-9.4,0.6,-0.2)",
+  "body": "R.debugGive('potato'); RUN(0.45); R.debugThrow(1); var f=FALL(); var p=f.last; var ok=!!p && p[1]>-10.1 && p[1]<2.2 && p[3]>-10 && p[3]<10 && p[2]>=-0.01; res(ID, ok, p);"
+ },
+ {
+  "id": "AK-4.1.7 Wurf gegen Wand (links schräg) bleibt im Raum",
+  "view": "__hotpotView(-9.5,4.5,Math.PI/2+0.5,-0.2)",
+  "body": "R.debugGive('potato'); RUN(0.45); R.debugThrow(1); var f=FALL(); var p=f.last; var ok=!!p && p[1]>-10.1 && p[1]<2.2 && p[3]>-10 && p[3]<10 && p[2]>=-0.01; res(ID, ok, p);"
+ },
+ {
+  "id": "AK-4.1.8 Wurf gegen Wand (Ecke) bleibt im Raum",
+  "view": "__hotpotView(-9.4,-9.3,Math.PI*0.75,-0.2)",
+  "body": "R.debugGive('potato'); RUN(0.45); R.debugThrow(1); var f=FALL(); var p=f.last; var ok=!!p && p[1]>-10.1 && p[1]<2.2 && p[3]>-10 && p[3]<10 && p[2]>=-0.01; res(ID, ok, p);"
+ },
+ {
+  "id": "AK-4.2 Stapeln: zweite Schüssel liegt auf der ersten (≥ 5 cm höher)",
+  "view": "__hotpotView(-3,0,0,0.6)",
+  "body": "R.debugAct('takeBowl'); RUN(0.2); R.debugLetGo(); var a=FALL(); R.debugAct('takeBowl'); RUN(0.2); R.debugLetGo(); var b=FALL(); res(ID, !!(a.last && b.last) && b.last[2]>=a.last[2]+0.05, {erste:a.last, zweite:b.last});"
+ },
+ {
+  "id": "AK-4.3 Kein Durchtunneln durch Tische bei voller Ladung (20 Würfe)",
+  "view": "__hotpotView(-5.4,-2.33,-Math.PI/2,-0.3)",
+  "body": "var out=[]; for(var i=0;i<20;i++){ R.debugGive('carrot'); RUN(0.45); R.debugThrow(1); var f=FALL(); if(f.last && f.last[1]<-8.15 && f.last[2]<0.6) out.push(f.last); } res(ID, out.length===0, {durch:out.length});"
+ },
+ {
+  "id": "AK-4.4 Werfer wird vom eigenen Gegenstand nicht getroffen / blockiert",
+  "view": "__hotpotView(-3,0,0,0.9)",
+  "body": "R.debugGive('potato'); RUN(0.45); var a=R.debugThrow(0.15); var f=FALL(); res(ID, a===true && !!f.last, f.last);"
+ },
+ {
+  "id": "AK-5.1 Geschnittenes Gemüse in den Topf geworfen wird hinzugefügt",
+  "view": "var p=__hotpotRestaurant.debugPlaces().pot; __hotpotView(p[0]-1.4,p[2],-Math.PI/2,-0.45)",
+  "body": "need('debugGiveCut'); var before=JSON.stringify(R.debugPot().has); R.debugGiveCut('carrot'); RUN(0.45); var best=null; for(var ch=0.15; ch<=1.0001 && !best; ch+=0.05){ R.debugReset(); R.debugGiveCut('carrot'); RUN(0.45); var pr=R.debugPreview(ch), p=R.debugPlaces().pot; if(Math.hypot(pr[0]-p[0],pr[2]-p[2])<0.15) best=ch; } if(best){ R.debugThrow(best); FALL(); } var after=JSON.stringify(R.debugPot().has); res(ID, !!best && before!==after, {ladung:best, vorher:before, nachher:after});"
+ },
+ {
+  "id": "AK-5.2 Saubere Schüssel geworfen auf den Boden wird schmutzig",
+  "view": "__hotpotView(-3,0,0,0.2)",
+  "body": "R.debugAct('takeBowl'); RUN(0.2); R.debugThrow(0.5); FALL(); res(ID, R.debugIds('dirty').length===1 && R.debugIds('bowl').length===0, {dirty:R.debugIds('dirty'), bowl:R.debugIds('bowl')});"
+ },
+ {
+  "id": "AK-5.3 Treffer am Gast: Geduld −0,1, Gegenstand prallt ab",
+  "view": "__hotpotView(-3,0,0,0)",
+  "body": "need('debugHitGuest'); var r=R.debugHitGuest(); res(ID, !!r && Math.abs(r.before-r.after-0.1)<1e-6 && r.landed===true, r);"
+ },
+ {
+  "id": "AK-6.1 Vorschau-Landepunkt ≤ 0,3 m genau (freie Fläche, 3 Ladungen)",
+  "view": "__hotpotView(-3,-2,Math.PI,0)",
+  "body": "need('debugPreview'); var out=[]; [0.3,0.6,1].forEach(function(ch){ R.debugGive('potato'); RUN(0.45); var p=R.debugPreview(ch); R.debugThrow(ch); var f=FALL(); out.push(+Math.hypot(p[0]-f.last[1],p[2]-f.last[3]).toFixed(3)); }); res(ID, out.every(function(d){return d<=0.3;}), out);"
+ },
+ {
+  "id": "AK-7.1 Ladekreis sichtbar, Ladung nach 0,35 s = 0,5 (±0,05)",
+  "view": "__hotpotView(-3,0,0,0.2)",
+  "body": "need('debugCharge'); R.debugGive('potato'); RUN(0.45); R.debugCharge(true); for(var i=0;i<21;i++){ C.frozen=true; R.update(1/60); window.__hotpotGameplay && window.__hotpotGameplay.update && window.__hotpotGameplay.update(1/60,0);} var ring=document.querySelector('.hp-ring.on'); var p=R.debugCharge(false); res(ID, !!ring && Math.abs(p-0.5)<=0.05, {ring:!!ring, ladung:p});"
+ },
+ {
+  "id": "AK-7.2 Geräusche: Aufheben, Wurf, Landung",
+  "view": "__hotpotView(-3,0,0,0.2)",
+  "body": "need('debugSounds'); R.debugSounds(true); R.debugAct('takeBowl'); RUN(0.2); R.debugThrow(1); FALL(); var s=R.debugSounds(false); res(ID, ['pick','throw','land'].every(function(k){return s.indexOf(k)>=0;}), s);"
+ },
+ {
+  "id": "AK-7.3 Anzeige zeigt 'Throw' beim Halten einer Kartoffel",
+  "view": "__hotpotView(-3,0,0,0.2)",
+  "body": "R.debugGive('potato'); RUN(0.2); var el=document.querySelector('.hp-carry'); var txt=el?el.textContent:''; res(ID, /Throw/.test(txt), txt);"
+ },
+ {
+  "id": "AK-8.1 Performance: 10 fliegende Gegenstände, R.update ≤ 2 ms im Mittel",
+  "view": "__hotpotView(-3,0,0,0.2)",
+  "body": "var cfg=R.debugRules.carry, cd=cfg.cooldown; cfg.cooldown=0; var ts=[]; try{ for(var i=0;i<10;i++){ R.debugGive('potato'); RUN(2/60); R.debugThrow(0.4+i*0.06); } var n=R.debugFalling(); for(var k=0;k<60;k++){ var t0=performance.now(); C.frozen=true; R.update(1/60); ts.push(performance.now()-t0);} } finally { cfg.cooldown=cd; } var avg=ts.reduce(function(a,b){return a+b;},0)/ts.length; FALL(); res(ID, n>=10 && avg<=2, {avgMs:+avg.toFixed(3), fliegend:n});"
+ },
+ {
+  "id": "AK-9.1 Spielstand mitten im Flug: nach Laden landet der Gegenstand",
+  "view": "__hotpotView(-3,0,0,0.2)",
+  "body": "need('debugSaveLoad'); R.debugGive('potato'); RUN(0.45); R.debugThrow(1); RUN(0.1); var r=R.debugSaveLoad(); RUN(0.2); var f=FALL(); res(ID, r===true && !!f, f);"
+ },
+ {
+  "id": "AK-10.1 Regression: Loslassen ohne Wurf verhält sich wie bisher (fällt, Schüssel schmutzig)",
+  "view": "__hotpotView(-3,0,0,0.5)",
+  "body": "R.debugAct('takeBowl'); RUN(0.2); R.debugLetGo(); var f=FALL(); res(ID, f.t>0.3 && f.t<2 && R.debugIds('dirty').length===1, f);"
+ }
+]

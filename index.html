@@ -3612,17 +3612,40 @@
   // layer of planks or slate just above the floor. Both continue the textures of the room.
   var surfaces = { panels: [], squares: [] };
   var PAINTS = { cream: [1, 1, 1], sage: [0.6, 0.84, 0.52], terracotta: [1.12, 0.62, 0.44], blue: [0.58, 0.72, 1.0] };
-  var FLOORS = { planks: { url: 'textures/k_wood.webp', repeat: 8, shade: 0.75 }, slate: { url: 'textures/k_floor.webp', repeat: 10, shade: 0.95 } };
+  var FLOORS = { planks: { url: 'textures/k_wood.webp', repeat: 8, shade: 0.75 }, slate: { url: 'textures/k_floor.webp', repeat: 10, shade: 0.95 },
+                 checker: { tiles: 'checker', repeat: 25, shade: 1 }, terracotta: { tiles: 'terracotta', repeat: 25, shade: 1 }, whitefloor: { tiles: 'white', repeat: 25, shade: 1 } };
+  // tiles drawn here (no picture files): 4 x 4 tiles with grout; walls: light glazed, tinted by the material; floors: three kinds
+  function tileCanvas(kind){
+    var cv = document.createElement('canvas'); cv.width = cv.height = 512; var g = cv.getContext('2d'), n = 4, s = 512 / n;
+    g.fillStyle = kind === 'wall' ? '#d9d6cf' : kind === 'terracotta' ? '#7d4a33' : '#b9b3a8'; g.fillRect(0, 0, 512, 512);   // (the grout)
+    for (var i = 0; i < n; i++) for (var j = 0; j < n; j++){
+      var base = kind === 'wall' ? [248, 247, 243] : kind === 'checker' ? ((i + j) % 2 ? [34, 32, 30] : [236, 232, 222]) : kind === 'terracotta' ? [176, 92, 56] : [232, 229, 221];
+      var v = ((i * 7 + j * 13) % 5 - 2) * 3, x = i * s + 5, y = j * s + 5, w = s - 10;
+      var gr = g.createLinearGradient(x, y, x + w, y + w);
+      gr.addColorStop(0, 'rgb(' + base.map(function(c){ return Math.min(255, c + v + 8); }).join(',') + ')');
+      gr.addColorStop(1, 'rgb(' + base.map(function(c){ return Math.max(0, c + v - 8); }).join(',') + ')');
+      g.fillStyle = gr; g.fillRect(x, y, w, w);
+      g.fillStyle = 'rgba(255,255,255,' + (kind === 'wall' ? 0.35 : 0.12) + ')'; g.fillRect(x + 4, y + 4, w * 0.35, 3);   // (a little glaze)
+    }
+    var t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return t;
+  }
   function buildSurfaces(ground, wallMat){
     var paintMats = {}, floorMats = {}, H = WALL_HEIGHT, E = EXTENSION;
+    var TILES = { white: [1, 1, 1], mint: [0.62, 0.9, 0.74], cobalt: [0.42, 0.56, 0.95] }, tileTex = null;   // wall tiles: the kitchen's tiles, tinted
     function paintMat(c){
+      if (!paintMats[c] && typeof c === 'string' && c.slice(0, 5) === 'tile:'){
+        if (!tileTex){ tileTex = tileCanvas('wall'); tileTex.repeat.set(33, 6.7); }   // (tiles of 15 cm: the panels' uv run over 20 m and the wall's height)
+        var tt = TILES[c.slice(5)] || TILES.white;
+        paintMats[c] = new THREE.MeshStandardMaterial({ map: tileTex, roughness: 0.3, metalness: 0, color: new THREE.Color(tt[0], tt[1], tt[2]) });
+      }
       if (!paintMats[c]){ var m = wallMat.clone(), t = PAINTS[c] || PAINTS.cream; m.color.setRGB(t[0] * WALL_BRIGHTNESS, t[1] * WALL_BRIGHTNESS, t[2] * WALL_BRIGHTNESS); paintMats[c] = m; }
       return paintMats[c];
     }
     function floorMat(k){
       if (k === 'tiles' || !FLOORS[k]) return ground.material;
       if (!floorMats[k]){
-        var f = FLOORS[k], t = new THREE.TextureLoader().load(f.url);
+        var f = FLOORS[k], t = f.tiles ? tileCanvas(f.tiles) : new THREE.TextureLoader().load(f.url);
         t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(f.repeat, f.repeat); t.anisotropy = renderer.capabilities.getMaxAnisotropy();
         floorMats[k] = new THREE.MeshStandardMaterial({ map: t, roughness: 0.75, metalness: 0, color: new THREE.Color().setScalar(f.shade) });
       }
@@ -3664,7 +3687,16 @@
         surfaces.squares.push({ id: name + '-' + i + '-' + j, x0: a, x1: a + w, z0: b, z1: b + d, area: area, mesh: m });
       }
     }
+    // the kitchen (behind the bar) and the storeroom: painted, tiled and laid the same way
+    var KX = PARTITION.x + PARTITION.thickness / 2;
+    wallRun('kit-back-a', 'x', -10, KX, 6, 1, 'kitchen'); wallRun('kit-back-b', 'x', -10, 7.2, 10, 1, 'kitchen');
+    wallRun('kit-front', 'x', 10, KX, 10, -1, 'kitchen'); wallRun('kit-side', 'z', 10, -10, 10, -1, 'kitchen');
+    wallRun('kit-bar-a', 'z', KX, -10, -8.6, 1, 'kitchen'); wallRun('kit-bar-b', 'z', KX, -7.2, -5.8, 1, 'kitchen'); wallRun('kit-bar-c', 'z', KX, 5.8, 10, 1, 'kitchen');
+    wallRun('store-left', 'z', 6.56, -16.14, -12.26, 1, 'store'); wallRun('store-right', 'z', 9.24, -16.14, -12.26, -1, 'store');
+    wallRun('store-back', 'x', -16.14, 6.56, 9.24, 1, 'store'); wallRun('store-front-a', 'x', -12.26, 6.56, 7.4, -1, 'store'); wallRun('store-front-b', 'x', -12.26, 8.4, 9.24, -1, 'store');
     floorRun('room', -10, X1, -10, 10, 6, 8, 'main');
+    floorRun('kitchen', KX, 10, -10, 10, 3, 8, 'kitchen');
+    floorRun('store', 6.56, 9.24, -16.14, -12.26, 2, 2, 'store');
     floorRun('ext', E.x0, E.x1, E.z0, E.z1, 2, 3, 'ext');
     // a panel's paint / a square's flooring as it is (null: the plaster / the old tiles)
     surfaces.paint = function(id, color){
@@ -3724,8 +3756,8 @@
       g.visible = squareShown(q);
     };
   }
-  function panelShown(p){ return p.area === 'main' || (p.area === 'left' ? !extensionOpen : extensionOpen); }
-  function squareShown(q){ return q.area === 'main' || extensionOpen; }
+  function panelShown(p){ return p.area === 'main' || p.area === 'kitchen' || p.area === 'store' || (p.area === 'left' ? !extensionOpen : extensionOpen); }
+  function squareShown(q){ return q.area === 'main' || q.area === 'kitchen' || q.area === 'store' || extensionOpen; }
 
   function animate(){
     requestAnimationFrame(animate);

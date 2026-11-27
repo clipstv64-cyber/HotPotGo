@@ -50,6 +50,23 @@
               lines: ['1 potato, cut into cubes', '1 onion, chopped', '1 sausage, cut into slices'] }
   };
   var RULES = {
+    // restoring the restaurant, House Flipper style (docs/restore/SPEZIFIKATION.md)
+    paint: { cell: 1 / 210,        // a dip of the roller paints this many cells (each 20 x 25 cm): 1 / cell
+             small: [0.2, 0.25], big: [0.6, 0.75] },   // (the roller: small and large, like House Flipper 2)
+    restore: { scrubTime: 2.5,                 // seconds of scrubbing a grime spot off with the cloth
+               grimeStart: { wall: 8, floor: 5 }, grimeDaily: 2, grimeMax: 20,
+               trashStart: 10, trashChance: 0.3, trashMax: 25, bagHolds: 6,
+               bin: { x: 11.25, z: -15.3, r: 0.26, h: 0.78 }, bagHome: { x: 10.75, z: -14.75 },
+               windowCells: [16, 10], windowDone: 0.97, windowStart: 0.7, windowDaily: 0.25, wipeR: 0.14,
+               reach: 2.4, tileTime: 1.2, tileCovers: 10,
+               dirt: { grime: 0.5, trash: 0.5, window: 1 } },   // (how much each takes off "clean", like a floor stain = 1)
+    // throwing what is held with the mouse button (docs/carry-system/SPEZIFIKATION.md)
+    carry: { throwKinds: ['potato', 'carrot', 'onion', 'sausage', 'bowl', 'dirty'],   // (whole or cut)
+             throwMin: 2, throwMax: 6,    // m/s at charge 0 .. 1
+             lift: 8,                     // degrees above where he looks
+             chargeTime: 0.7, minCharge: 0.15, cooldown: 0.4,
+             hitPatience: 0.1,            // what a guest hit by it loses of his patience
+             maxFlying: 12, landSound: 0.5 },   // (m/s of impact from which landing knocks)
     startMoney: 250,          // euros in the till at the start
     crateStock: 6,            // vegetables in each crate at the start (and what a kitchen crate holds)
     fridgeStock: 8,           // sausages the kitchen's fridge holds (it is empty at the start)
@@ -115,7 +132,7 @@
     pour: 0.5,                                 // broth per second from the fully tipped jug
     spice: 3, spiceMax: 8                      // shakes of seasoning: just right, and at most
   };
-  var HOME = { knife: true, broth: true, spice: true, roller: true, mallet: true, rag: true };   // tools with a place of their own
+  var HOME = { knife: true, broth: true, spice: true, roller: true, mallet: true, rag: true, bag: true };   // tools with a place of their own
   var VEG = ['potato', 'carrot', 'onion'];        // in crates
   var FOOD = VEG.concat(['sausage']);              // what is cut and goes into the pot (the sausage lives in the fridge)
   // what can be ordered at the computer (broth: one unit is what one pot needs)
@@ -170,8 +187,14 @@
     wall:  [{ key: 'cream', name: 'Cream plaster', price: 25, swatch: '#e9dcc0' }, { key: 'sage', name: 'Sage green', price: 30, swatch: '#a9bf96' },
             { key: 'terracotta', name: 'Terracotta', price: 30, swatch: '#d79a72' }, { key: 'blue', name: 'Faded blue', price: 30, swatch: '#a7b9d6' }],
     floor: [{ key: 'tiles', name: 'Old tiles', price: 30, img: 'textures/floor_color.jpg' }, { key: 'planks', name: 'Wooden planks', price: 50, img: 'textures/k_wood.webp' },
-            { key: 'slate', name: 'Slate', price: 50, img: 'textures/k_floor.webp' }]
+            { key: 'slate', name: 'Slate', price: 50, img: 'textures/k_floor.webp' },
+            { key: 'checker', name: 'Checkered floor tiles', price: 60, swatch: 'repeating-conic-gradient(#23201e 0 25%, #ece8de 0 50%) 0 0/28px 28px' },
+            { key: 'terracotta', name: 'Terracotta floor tiles', price: 55, swatch: '#b05c38' },
+            { key: 'whitefloor', name: 'White floor tiles', price: 55, swatch: '#e8e5dd' }]
   };
+  LOOK.tile = [{ key: 'white', name: 'White wall tiles', price: 40, swatch: '#f1efe9' }, { key: 'mint', name: 'Mint wall tiles', price: 45, swatch: '#cfe9da' },
+               { key: 'cobalt', name: 'Cobalt wall tiles', price: 45, swatch: '#9db3e0' }];
+  function isTile(v){ return typeof v === 'string' && v.slice(0, 5) === 'tile:' && !!lookItem('tile', v.slice(5)); }
   var PAINT_COVERS = 8, FLOOR_COVERS = 6;   // a bucket: paint for 8 wall panels (a dip of the roller each), a pack: boards for 6 floor squares
   // the roller: how wide its stroke is, how far it goes for a pixel of mouse movement (sideways, up), how
   // far from the wall he may stand; dipping takes this long; a square of floor is laid in this many rows
@@ -245,6 +268,8 @@
     rag:    { a: 'the cleaning cloth', the: 'the cleaning cloth' }, // on the second prep table, for spills on the tables
     paint:  { a: 'a bucket of paint', the: 'the bucket of paint', carry: { half: 0.23, fwd: 0.46, drop: -0.26, grip: 0.12, back: 0, curl: 0.35 } },   // item.color, item.left (panels)
     boards: { a: 'a pack of flooring', the: 'the pack of flooring', carry: { half: 0.14, fwd: 0.5, drop: -0.26, grip: 0.14, back: 0, curl: 0.3, yaw: Math.PI / 2 } },   // item.floor, item.left (squares)
+    tiles:  { a: 'a pack of wall tiles', the: 'the pack of wall tiles', carry: { half: 0.215, fwd: 0.46, drop: -0.4, grip: 0.12, back: 0, curl: 0.3 } },   // item.tile, item.left (panels)
+    bag:    { a: 'the trash bag', the: 'the trash bag', carry: { half: 0.15, fwd: 0.85, drop: -0.3, grip: 0.08, back: 0, curl: 0.3 } },   // (a tool: item.load = pieces of trash in it)
     parcel: { a: 'a delivery box', the: 'the delivery box', carry: { half: 0.215, fwd: 0.46, drop: -0.4, grip: 0.12, back: 0, curl: 0.3 } }   // item.goods = what is in it
   };
   // Meshy models and parts cut out of the kitchen's own models; width (or height): size in the game
@@ -265,6 +290,8 @@
     pot:    { file: 'models/d_cookpot.glb', width: 0.86 },
     ladle:  { file: 'models/d_ladle.glb', height: 0.56 },
     parcel: { file: 'models/d_parcel.glb', width: 0.44 },
+    tiles:  { file: 'models/d_parcel.glb', width: 0.38 },               // (a pack of wall tiles: the delivery box, smaller)
+    bag:    { made: true },                                              // (a trash bag: made below, no model file)
     paint:  { file: 'models/d_paintbucket.glb', height: 0.42 },          // an open bucket of paint
     roller: { file: 'models/d_roller.glb', width: 2.05, align: true },   // a paint roller on a long pole (its roller at +X)
     mallet: { file: 'models/d_mallet.glb', width: 0.4, align: true },    // a rubber mallet (its head at +X)
@@ -352,7 +379,7 @@
         history: [],                                  // the accounts of the days that are over (see 'endDay')
         reviews: [],                                  // what guests wrote: { id, day, who, stars, text, food, wait, clean }
         owned: {},                                    // what was bought in the shop: { bowls: true, ... }
-        decor: { walls: {}, floor: {} },              // each wall panel's paint and each floor square's flooring (index.html: ctx.surfaces); none: as it was
+        decor: { walls: {}, floor: {}, part: {} },    // each wall panel's paint (part: panels painted in part: { color, cells '0'/'1' }) and each floor square's flooring (index.html: ctx.surfaces); none: as it was
         prices: {}, offer: {},                        // the menu: a dish's price when it is not the usual one; offer[dish] false: not on the menu today
         furniture: [],                                // { id, key, x, z, rot, placed } (not placed yet: it is being put somewhere)
         tables: {},                                   // tables moved somewhere else: index -> { x, z }
@@ -360,10 +387,15 @@
         props: {},                                    // the decor moved somewhere else: key -> { x, y, z, q } (decor.js movables)
         spills: [],                                   // on the tables: { id, x, y, z, kind, size, rot, left (1 fresh .. 0 wiped off) }
         washer: { bowls: 0, left: 0 },                // the dishwasher (shop): dirty bowls in it, seconds left of the wash (0: not washing)
+        grime: [],                                    // to be scrubbed off: { id, wall (panel id, or null on the floor), x, y, z, size, rot, kind, left (1 .. 0) }
+        trash: [],                                    // lying about: { id, type (0 paper, 1 can, 2 bottle), x, z, rot }
+        windows: {},                                  // the front windows: id -> cells, '1' dirty / '0' clean
+        restored: false,                              // the first grime, trash and dirty windows of a new restaurant are there
         day: newDay(1)
       };
-      ['knife', 'broth', 'spice', 'roller', 'mallet', 'rag'].forEach(function(kind){
+      ['knife', 'broth', 'spice', 'roller', 'mallet', 'rag', 'bag'].forEach(function(kind){
         var o = { id: st.nextId++, kind: kind, at: 'home' };
+        if (kind === 'bag') o.load = 0;
         if (kind === 'broth'){ o.left = COOK.jug; st.broth = COOK.stock - COOK.jug; }
         st.items[o.id] = o; st.tools[kind] = o.id;
       });
@@ -413,7 +445,7 @@
     // how much of the walls / the floor was done over (0 .. 1)
     function doneShare(part, plain){
       var S2 = ctx.surfaces, list = !S2 ? [] : part === 'walls' ? S2.panels : S2.squares, n = 0, all = 0;
-      list.forEach(function(p){ if (p.area === (state.owned.bigroom ? 'left' : 'ext')) return; all++;   // (only what can be seen: see index.html panelShown)
+      list.forEach(function(p){ if (p.area === (state.owned.bigroom ? 'left' : 'ext') || p.area === 'kitchen' || p.area === 'store') return; all++;   // (only what the guests can see: see index.html panelShown)
         var v = state.decor[part][p.id]; if (v && v !== plain) n++; });
       return all ? n / all : 0;
     }
@@ -427,7 +459,7 @@
       return DOCK_SLOTS - 1;
     }
     function thingsAround(){
-      return Object.keys(state.items).filter(function(id){ var k = state.items[id].kind; return k === 'paint' || k === 'boards'; }).length +
+      return Object.keys(state.items).filter(function(id){ var k = state.items[id].kind; return k === 'paint' || k === 'boards' || k === 'tiles'; }).length +
              state.orders.filter(function(o){ return !!o.thing; }).length;
     }
     function surfaceOf(list, id){ var S2 = ctx.surfaces; return S2 && S2[list].filter(function(p){ return p.id === id; })[0]; }
@@ -455,7 +487,7 @@
     function review(g, served){
       var W = RULES.review, stains = play.getStains ? play.getStains().length : 0;   // (the floor is gameplay.js's)
       var f = { food: served ? clamp(num(g.q) ? g.q : 1) : 0, wait: served ? clamp((num(g.patience) ? g.patience : 1) * 1.15) : 0,
-                clean: clamp(1 - W.dirt * stains - W.dishes * dirtyOnTables() - W.spills * state.spills.length), value: 0, mood: mood() };
+                clean: clamp(1 - W.dirt * (stains + restoreDirt()) - W.dishes * dirtyOnTables() - W.spills * state.spills.length), value: 0, mood: mood() };
       f.value = served ? clamp(0.5 + 0.5 * f.food - PRICE_VALUE * ((num(g.price) ? g.price : dishOf(g.got).price) - dishOf(g.got).price)) : 0;   // a fair price for good food (dearer: worth less)
       var score = 0, weigh = guestType(g.id).weigh, sum = 0;   // (what matters more to this guest counts more)
       Object.keys(W.weights).forEach(function(k){ var w = W.weights[k] * (weigh[k] || 1); sum += w; score += w * f[k]; });
@@ -530,6 +562,7 @@
       return { lo: rg[0] + gap, hi: p.dropEnd && ax === 'a' ? rg[1] + gap * 0.5 : rg[1] - gap, gap: gap };
     }
     // Each action checks by itself whether it is allowed and changes nothing if it is not.
+    var throwClock = 0, lastThrow = -1e9, lastHit = null;   // (game seconds, for the pause between throws)
     function act(type, arg){
       var pot = state.pot, it = carried(), day = state.day, g;
       switch (type){
@@ -588,7 +621,7 @@
           if (!it || (it.kind !== 'bowl' && !(it.kind === 'dirty' && !(ctx.getKitchen() || {}).sinkAt))) return false;
           state.bowls++; dropItem(it); return true;
         case 'putDown':    // onto a work surface: arg = { x, y, z }
-          if (!it || !arg || HOME[it.kind] || it.kind === 'paint' || it.kind === 'boards') return false;   // (those go back to the storeroom)
+          if (!it || !arg || HOME[it.kind] || it.kind === 'paint' || it.kind === 'boards' || it.kind === 'tiles') return false;   // (those go back to the storeroom)
           it.at = 'surface'; it.x = arg.x; it.y = arg.y; it.z = arg.z; it.rot = arg.rot || 0; state.carry = null; return true;
         case 'pickUp':     // arg = item id
           g = state.items[arg];
@@ -695,7 +728,7 @@
           if (!li || state.money < li.price || thingsAround() >= DOCK_SLOTS - 1) return false;
           state.money -= li.price; day.spent += li.price;
           state.orders.push({ id: state.nextId++, goods: emptyGoods(), cost: li.price, left: RULES.delivery,
-                              thing: lp[0] === 'wall' ? { kind: 'paint', color: lp[1], left: PAINT_COVERS } : { kind: 'boards', floor: lp[1], left: FLOOR_COVERS } });
+                              thing: lookThing(lp[0], lp[1]) });
           return true;
         case 'price':      // the menu: arg = { dish, price } (whole euros)
           if (!arg || !isDish(arg.dish) || !known(arg.dish) || !num(arg.price) || arg.price !== Math.round(arg.price) || arg.price < PRICE_RANGE[0] || arg.price > PRICE_RANGE[1]) return false;
@@ -705,7 +738,7 @@
           if (!arg.on && menu().length <= 1 && menu()[0] === arg.dish) return false;
           state.offer[arg.dish] = !!arg.on; return true;
         case 'setDown':    // a bucket or a pack onto the floor where he works: arg = { x, z, rot }
-          if (!it || (it.kind !== 'paint' && it.kind !== 'boards') || !arg || !num(arg.x) || !num(arg.z)) return false;
+          if (!it || (it.kind !== 'paint' && it.kind !== 'boards' && it.kind !== 'tiles') || !arg || !num(arg.x) || !num(arg.z)) return false;
           it.at = 'surface'; it.x = arg.x; it.y = 0; it.z = arg.z; it.rot = num(arg.rot) ? arg.rot : 0; state.carry = null; return true;
         case 'dip':        // the roller into a bucket of paint that stands somewhere: arg = the bucket's id
           g = state.items[arg];
@@ -766,7 +799,9 @@
         case 'nextDay':    // the next morning
           if (day.phase !== 'done') return false;
           state.day = newDay(day.n + 1);
-          state.guests.forEach(function(x){ x.rest = 0; }); state.nextGuest = RULES.firstGuest; return true;
+          state.guests.forEach(function(x){ x.rest = 0; }); state.nextGuest = RULES.firstGuest;
+          if (state.restored) dirtyAgain();   // (a day of guests: new grime on the walls, the windows dusty again)
+          return true;
         case 'heat':       // the stove: on / off (or arg = 0 / 1)
           pot.heat = typeof arg === 'number' ? clamp(Math.round(arg), 0, COOK.heat.length - 1) : (pot.heat + 1) % COOK.heat.length; return true;
         case 'dumpPot':    // throw away what burnt
@@ -810,6 +845,61 @@
           g = guest(arg && arg.guest); var wb = arg && state.items[arg.item];
           if (!g || g.phase !== 'waiting' || !wb || wb.kind !== 'stew' || wb.at !== 'waiter') return false;
           serveTo(g, wb); return true;
+        case 'paintCells':   // the roller over cells of a panel: arg = { id, cells: [indices] } (in its grid, see paintGrid)
+          var pq = arg && surfaceOf('panels', arg.id);
+          if (!it || it.kind !== 'roller' || !it.color || !(it.load > 0) || !pq || !ctx.panelShown(pq) || !Array.isArray(arg.cells)) return false;
+          var grid = paintGrid(pq), part = state.decor.part[arg.id];
+          if ((!part || part.color !== it.color) && state.decor.walls[arg.id] === it.color) return false;   // (that colour all over already)
+          if (!part || part.color !== it.color) part = state.decor.part[arg.id] = { color: it.color, cells: new Array(grid.n + 1).join(state.decor.walls[arg.id] === it.color ? '1' : '0') };
+          var pc2 = part.cells.split(''), got = 0;
+          arg.cells.forEach(function(c){ if (num(c) && c >= 0 && c < grid.n && pc2[c] !== '1' && it.load > 1e-9){ pc2[c] = '1'; got++; it.load = Math.max(0, it.load - RULES.paint.cell); } });
+          if (!got) return false;
+          part.cells = pc2.join('');
+          if (pc2.filter(function(c){ return c === '1'; }).length >= Math.ceil(grid.n * 0.97)){ state.decor.walls[arg.id] = it.color; delete state.decor.part[arg.id]; }
+          return true;
+        case 'buyLookHere':   // bought on the tablet: the bucket / pack stands in front of him at once: arg = { id: 'wall:sage' | 'floor:planks' | 'tile:white', x, z, rot }
+          var hp2 = arg && String(arg.id).split(':'), hl = hp2 && lookItem(hp2[0], hp2[1]);
+          if (!hl || !num(arg.x) || !num(arg.z) || state.money < hl.price || thingsAround() >= DOCK_SLOTS - 1) return false;
+          state.money -= hl.price; day.spent += hl.price;
+          var nt = lookThing(hp2[0], hp2[1]); nt.id = state.nextId++; nt.at = 'surface'; nt.x = arg.x; nt.y = 0; nt.z = arg.z; nt.rot = num(arg.rot) ? arg.rot : 0;
+          state.items[nt.id] = nt; return true;
+        case 'tile':       // a wall panel covered with tiles from a pack nearby: arg = { id, pack }
+          var tp = arg && state.items[arg.pack], tq = arg && surfaceOf('panels', arg.id);
+          if (it || !tp || tp.kind !== 'tiles' || tp.at === 'hand' || !(tp.left > 0) || !tq || !ctx.panelShown(tq) || state.decor.walls[arg.id] === 'tile:' + tp.tile) return false;
+          state.decor.walls[arg.id] = 'tile:' + tp.tile; if (--tp.left <= 0) dropItem(tp); return true;
+        case 'scrub':      // the cloth on a grime spot: arg = { id, amount } (share scrubbed off)
+          var gs = null; state.grime.forEach(function(s){ if (arg && s.id === arg.id) gs = s; });
+          if (!it || it.kind !== 'rag' || !gs || !(arg.amount > 0) || arg.amount > 1) return false;
+          gs.left = Math.max(0, gs.left - arg.amount);
+          if (gs.left <= 0) state.grime = state.grime.filter(function(s){ return s !== gs; });
+          return true;
+        case 'bagTrash':   // a piece of trash into the bag: arg = its id
+          var tr = null; state.trash.forEach(function(t){ if (t.id === arg) tr = t; });
+          if (!it || it.kind !== 'bag' || !tr || (it.load || 0) >= RULES.restore.bagHolds) return false;
+          it.load = (it.load || 0) + 1; state.trash = state.trash.filter(function(t){ return t !== tr; }); return true;
+        case 'emptyBag':   // the bag into the bin (in his hands, or thrown in: arg = its id)
+          var bg = arg !== undefined ? state.items[arg] : it;
+          if (!bg || bg.kind !== 'bag' || !(bg.load > 0)) return false;
+          bg.load = 0; if (arg !== undefined && bg.at !== 'hand'){ bg.at = 'home'; delete bg.x; delete bg.y; delete bg.z; delete bg.tilt; } return true;
+        case 'wipeWindow':   // the cloth over a window: arg = { id, cells: [indices] }; nearly all clean: all clean
+          var ws = arg && state.windows[arg.id], wn = RULES.restore.windowCells[0] * RULES.restore.windowCells[1];
+          if (!it || it.kind !== 'rag' || typeof ws !== 'string' || !Array.isArray(arg.cells)) return false;
+          var wa = ws.split(''); arg.cells.forEach(function(c){ if (num(c) && c >= 0 && c < wn) wa[c] = '0'; });
+          var dirtyN = wa.filter(function(c){ return c === '1'; }).length;
+          if (dirtyN <= wn * (1 - RULES.restore.windowDone)) wa = wa.map(function(){ return '0'; });
+          state.windows[arg.id] = wa.join(''); return true;
+        case 'throw':      // what he holds with the mouse button, thrown: arg = { dir (where he looks, length 1), charge }
+          var TC = RULES.carry, td = arg && arg.dir;
+          if (!it || (TC.throwKinds.indexOf(it.kind) < 0 && !(it.kind === 'bag' && it.load > 0)) || !td || !Array.isArray(td) || td.length !== 3 || !td.every(num)) return false;
+          var tl = Math.hypot(td[0], td[1], td[2]);
+          if (tl < 0.99 || tl > 1.01 || !num(arg.charge) || arg.charge < TC.minCharge || arg.charge > 1 || throwClock - lastThrow < TC.cooldown) return false;
+          lastThrow = throwClock; return true;   // (it leaves his hands as it flies: letFall)
+        case 'hit':        // a guest hit by something thrown: arg = guest id
+          g = guest(arg);
+          if (!g || (g.phase !== 'ready' && g.phase !== 'waiting')) return false;
+          lastHit = { id: g.id, before: g.patience };
+          g.patience = Math.max(0, g.patience - RULES.carry.hitPatience); lastHit.after = g.patience;
+          return true;
         case 'toPass':     // a full bowl onto the bar for the waiter: arg = the place on the bar
           if (!it || it.kind !== 'stew' || !state.owned.waiter || !(arg >= 0 && arg < PASS_SLOTS) || passTaken(arg)) return false;
           it.at = 'pass'; it.slot = arg; state.carry = null; return true;
@@ -913,7 +1003,7 @@
           }
         } else if (g.phase === 'paid' || g.phase === 'angry'){
           g.t += dt;
-          if (g.t >= RULES.linger) g.phase = 'leaving';
+          if (g.t >= RULES.linger){ g.phase = 'leaving'; leaveTrash(g); }
         } else if (g.phase === 'away'){
           g.rest = Math.max(0, (g.rest || 0) - dt);
           if (g.rest <= 0) away.push(g);
@@ -978,6 +1068,13 @@
       'font:15px/1.4 Georgia,"Times New Roman",serif;font-variant-numeric:lining-nums;color:#4a3626;user-select:none;' +
       'opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}' +
       '.hp-pc.on{opacity:1;visibility:visible}' +
+      '.hp-pc.tablet .case{padding:20px;border-radius:30px;background:#18191c;box-shadow:0 30px 90px rgba(0,0,0,.65),0 0 0 2px #2c2f35,inset 0 0 0 1px #000;margin-bottom:0}' +
+      '.hp-pc.tablet .case:before,.hp-pc.tablet .case:after{display:none}' +
+      '.hp-tab{position:fixed;right:16px;bottom:14px;display:flex;align-items:center;gap:7px;padding:6px 10px 6px 8px;border-radius:12px;background:rgba(20,16,12,.55);color:rgba(255,255,255,.9);font:600 12.5px/1 system-ui,"Segoe UI",sans-serif;pointer-events:none;user-select:none;z-index:14;backdrop-filter:blur(2px);transition:opacity .2s}' +
+      '.hp-tab i{display:block;width:16px;height:21px;border:2px solid rgba(255,255,255,.85);border-radius:4px;box-sizing:border-box;position:relative}' +
+      '.hp-tab i:after{content:"";position:absolute;left:50%;bottom:1px;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:rgba(255,255,255,.85)}' +
+      '.hp-tab kbd{font:700 11px/1 system-ui,sans-serif;padding:3px 5px;border-radius:4px;background:rgba(255,255,255,.18)}' +
+      '.hp-tab.off{opacity:0}' +
       '.hp-pc .case{position:relative;flex:none;margin-bottom:40px;padding:10px;background:#111317;border-radius:16px;box-shadow:0 30px 90px rgba(0,0,0,.65),0 0 0 1px #2a2e36}' +
       '.hp-pc .case:before{content:"";position:absolute;left:50%;bottom:-30px;width:110px;height:30px;margin-left:-55px;background:linear-gradient(90deg,#1a1d22,#3a3f49,#1a1d22)}' +
       '.hp-pc .case:after{content:"";position:absolute;left:50%;bottom:-40px;width:300px;height:11px;margin-left:-150px;border-radius:6px 6px 3px 3px;background:#2a2e36;box-shadow:0 6px 14px rgba(0,0,0,.5)}' +
@@ -1098,6 +1195,7 @@
     if (window.MeshoptDecoder) gltf.setMeshoptDecoder(MeshoptDecoder);
     Object.keys(MODELS).forEach(function(key){
       var md = MODELS[key];
+      if (md.made){ madeModel(key, md); return; }
       fetch(md.file).then(function(r){ if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
         .then(function(buf){ gltf.parse(buf, '', function(g){
           var obj = g.scene, pts = pointsOf(obj), n = pts.length / 3, i, al = new T.Group();
@@ -1600,7 +1698,8 @@
                      spice: { pos: V(shelfX, SHELF_Y, shelfZ + 0.24), rot: 0.4 },
                      // in the storeroom, by its door: the roller leaning against the wall, the mallet on the floor below it
                      rag: { pos: k.ragAt || V(6.72, k.bowlsAt.y, 4.22), rot: 0.3 },   // (between the block and the stock pot on the second prep table)
-                     roller: leaning('roller', V(9.02, 0.01, -12.62), V(0.12, 1, 0), V(0, 0, 1)), mallet: { pos: V(8.72, 0, -12.45), rot: 0.15 } };
+                     roller: leaning('roller', V(9.02, 0.01, -12.62), V(0.12, 1, 0), V(0, 0, 1)), mallet: { pos: V(8.72, 0, -12.45), rot: 0.15 },
+                     bag: { pos: V(RULES.restore.bagHome.x, 0, RULES.restore.bagHome.z), rot: 0.4 } };   // (in the cleaning closet, by the bin)
       function leaning(kind, foot, dir, axis){   // a long tool standing on its end
         var t = MODELS[kind].tool; if (!t) return { pos: foot, rot: 0 };
         var o = { pos: V(), dir: V(), up: V() }, d = dir.clone().normalize(), u = axis.clone().addScaledVector(d, -axis.dot(d)).normalize();
@@ -2146,6 +2245,64 @@
     var rolling = null; // { p, look, c, y, from (where he stood), stroke (the one going on), dry }
     var dipping = null; // { t, bucket, look, f, r }
     var laying = null;  // { q, pack, look, kind, axis, sign, rows, h, armed, cool, x (along the row), f, r, from }
+    // ---- painting like House Flipper 2: an area marked on a wall (two corners), then the roller led over it with the view ----
+    var zone = null, zonePick = null, zoneLine = null, bigRoller = false;   // zone: { along, at, facing, c0, c1, y0, y1 }; zonePick: the first corner
+    function lineOf(p){ return { along: p.along, at: p.at, facing: p.facing }; }
+    function sameLine(a, p){ return a.along === p.along && Math.abs(a.at - p.at) < 1e-3 && a.facing === p.facing; }
+    function setZone(p, c, y){
+      var a = zonePick, y0 = (p.y0 || 0);
+      zone = lineOf(p); zone.c0 = Math.min(a.c, c); zone.c1 = Math.max(a.c, c); zone.y0 = Math.max(y0, Math.min(a.y, y)); zone.y1 = Math.min(ctx.wallHeight, Math.max(a.y, y));
+      if (zone.c1 - zone.c0 < 0.2){ zone.c0 -= 0.1; zone.c1 += 0.1; } if (zone.y1 - zone.y0 < 0.25){ zone.y0 -= 0.125; zone.y1 += 0.125; }
+      zonePick = null; showZone();
+    }
+    function showZone(){   // a thin frame on the wall around the marked area (and a dot at the first corner)
+      if (zoneLine){ root.remove(zoneLine); zoneLine.geometry.dispose(); zoneLine = null; }
+      var z = zone || zonePick; if (!z) return;
+      var c0 = zone ? zone.c0 : zonePick.c - 0.05, c1 = zone ? zone.c1 : zonePick.c + 0.05, y0 = zone ? zone.y0 : zonePick.y - 0.05, y1 = zone ? zone.y1 : zonePick.y + 0.05;
+      var off = z.facing * 0.02, pts = [[c0, y0], [c1, y0], [c1, y1], [c0, y1], [c0, y0]].map(function(v){ return z.along === 'x' ? V(v[0], v[1], z.at + off) : V(z.at + off, v[1], v[0]); });
+      zoneLine = new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0xfff1c4, depthTest: true })); zoneLine.renderOrder = 6; root.add(zoneLine);
+    }
+    function paintGrid(p){   // the panel's cells: columns of 20 cm, rows of 25 cm
+      var cols = Math.max(2, Math.round((p.b - p.a) / 0.2)), rows = Math.max(2, Math.round((ctx.wallHeight - (p.y0 || 0)) / 0.25));
+      return { cols: cols, rows: rows, n: cols * rows, cw: (p.b - p.a) / cols, rh: (ctx.wallHeight - (p.y0 || 0)) / rows };
+    }
+    // while the button is held: the roller where the view is on the wall, inside the area; what it covers gets paint
+    function paintStep(){
+      var R = rolling, it = carried(); if (!R || !it || it.kind !== 'roller' || !zone) return;
+      var pw = lookedAt('wall'); if (!pw || !sameLine(zone, pw)) return;
+      var size = bigRoller ? RULES.paint.big : RULES.paint.small;
+      var c = clamp(hit.c, zone.c0, zone.c1), y = clamp(hit.y, zone.y0, zone.y1);
+      R.p = pw; R.c = c; R.y = y;
+      if (!(it.load > 0)){ if (!R.dry){ R.dry = true; say('The roller is dry \u2013 dip it in the paint again'); } return; }
+      var a = c - size[0] / 2, b = c + size[0] / 2, lo = y - size[1] / 2, hi = y + size[1] / 2;
+      ctx.surfaces.panels.forEach(function(p){
+        if (!sameLine(zone, p) || p.b < a || p.a > b || !ctx.panelShown(p)) return;
+        var g = paintGrid(p), y0p = p.y0 || 0, cells = [];
+        for (var i = 0; i < g.cols; i++){   // (cells the roller touches, whose middle is inside the area)
+          var x0 = p.a + i * g.cw, cx = x0 + g.cw / 2; if (x0 + g.cw <= a || x0 >= b || cx < zone.c0 - g.cw / 2 || cx > zone.c1 + g.cw / 2) continue;
+          for (var j = 0; j < g.rows; j++){ var yb = y0p + j * g.rh, cy = yb + g.rh / 2; if (yb + g.rh > lo && yb < hi && cy >= zone.y0 - g.rh / 2 && cy <= zone.y1 + g.rh / 2) cells.push(i * g.rows + j); } }
+        if (cells.length && act('paintCells', { id: p.id, cells: cells })){
+          heard('paint');
+          if (state.decor.walls[p.id] === it.color && !state.decor.part[p.id]) say('Done \u2013 a fresh coat of ' + lookItem('wall', it.color).name.toLowerCase());
+        }
+      });
+    }
+    // what is painted of a panel in part: rectangles of cells, the runs in each column joined
+    var shownPart = {};
+    function showParts(){
+      var S2 = ctx.surfaces; if (!S2 || !S2.strokes) return;
+      S2.panels.forEach(function(p){
+        var pt = state.decor.part[p.id], key = pt ? pt.color + pt.cells : '';
+        if (shownPart[p.id] === key) return; shownPart[p.id] = key;
+        if (!pt){ S2.strokes(p.id, null, []); return; }
+        var g = paintGrid(p), y0p = p.y0 || 0, rects = [];
+        for (var i = 0; i < g.cols; i++){ var run = -1;
+          for (var j = 0; j <= g.rows; j++){ var on = j < g.rows && pt.cells[i * g.rows + j] === '1';
+            if (on && run < 0) run = j;
+            if (!on && run >= 0){ rects.push([p.a + i * g.cw, p.a + (i + 1) * g.cw, y0p + run * g.rh, y0p + j * g.rh]); run = -1; } } }
+        S2.strokes(p.id, pt.color, rects);
+      });
+    }
     function partialOf(p, color){
       var pp = partial[p.id];
       if (!pp || pp.color !== color){
@@ -2155,7 +2312,7 @@
       return pp;
     }
     function startRolling(p){
-      var it = carried(); if (!it || it.kind !== 'roller' || rolling) return;
+      var it = carried(); if (!it || it.kind !== 'roller' || rolling || !zone) return;
       var me = ctx.getChef().position, y0 = (p.y0 || 0) + 0.08, top = ctx.wallHeight - 0.08;
       var n = wallNormal(p), look = Math.atan2(-n.x, -n.z);
       rolling = { p: p, look: look, c: clamp(hit.c, p.a + ROLL.width / 2, p.b - ROLL.width / 2), y: clamp(hit.y, y0, top), from: V(me.x, 0, me.z), stroke: null, dry: false };
@@ -2299,26 +2456,20 @@
       brushT -= dt;
       if (cp && brushT <= 0 && !hold){ brushT = 0.55 + Math.random() * 0.15; brushSound(nearChef(cp, 8)); }
     }
-    function knockSound(){
+    function knockSound(loud){
       try {
         audio = audio || new (window.AudioContext || window.webkitAudioContext)();
         var t = audio.currentTime, n = Math.floor(audio.sampleRate * 0.12), buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
         for (var i = 0; i < n; i++) d[i] = ((Math.random() * 2 - 1) * 0.5 + Math.sin(i / audio.sampleRate * 2 * Math.PI * 140)) * Math.pow(1 - i / n, 4);
         var src = audio.createBufferSource(); src.buffer = buf;
         var flt = audio.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.value = 900;
-        var gn = audio.createGain(); gn.gain.value = 0.5;
+        var gn = audio.createGain(); gn.gain.value = 0.5 * (loud === undefined ? 1 : loud);
         src.connect(flt); flt.connect(gn); gn.connect(audio.destination); src.start(t);
       } catch (e) { /* no sound then */ }
     }
     // the mouse while rolling or knocking (see mouse())
     function toolMouse(dx, dy){
-      if (rolling){
-        var R = rolling, p = R.p, c0 = R.c, y0 = R.y;
-        R.c = clamp(R.c + dx * ROLL.side, p.a + ROLL.width / 2, p.b - ROLL.width / 2);
-        R.y = clamp(R.y - dy * ROLL.up, (p.y0 || 0) + 0.08, ctx.wallHeight - 0.08);
-        if (Math.abs(R.y - y0) > 1e-4 || Math.abs(R.c - c0) > 1e-4) rollOver(c0, y0);
-        return true;
-      }
+      if (rolling) return false;   // (House Flipper 2: the view leads the roller over the marked area)
       if (laying){
         var L = laying;
         L.x = clamp(L.x + dx * 0.0016, 0.15, 0.85);
@@ -2388,8 +2539,11 @@
       var S2 = ctx.surfaces; if (!S2 || !S2.paint) return;
       S2.panels.forEach(function(p){ var v = state.decor.walls[p.id] || null; if (shownSurf.walls[p.id] === v) return; shownSurf.walls[p.id] = v; S2.paint(p.id, v); });
       S2.squares.forEach(function(q){ var v = state.decor.floor[q.id] || null; if (shownSurf.floor[q.id] === v) return; shownSurf.floor[q.id] = v; S2.lay(q.id, v); });
+      showParts();
+      paintStep();
       var chefNow = ctx.getChef(); if (!chefNow) return;
       var it = carried(), me = chefNow.position;
+      if (zone && (!it || it.kind !== 'roller') && !rolling){ zone = null; zonePick = null; showZone(); }   // (the roller put away: the marked area goes)
       if (rolling && (!it || it.kind !== 'roller' || Math.hypot(me.x - rolling.from.x, me.z - rolling.from.z) > 0.35)) stopRolling();
       if (dipping){
         var db = state.items[dipping.bucket];
@@ -2616,7 +2770,7 @@
         if (o.at !== 'dock' || o.kind === 'parcel' || !free) return;
         add({ pos: dockSpot(o.slot), reach: RULES.itemReach, key: 'HOLD', label: 'Pick up ' + nameOf(o, 'the') + thingNote(o), use: function(){ act('pickUp', o.id); }, obj: see(o) });
       });
-      if (it && (it.kind === 'paint' || it.kind === 'boards')) add({ aimAt: V(DOCK.x, 0.2, DOCK.z), aimR: 0.7, pos: DOCK, reach: RULES.itemReach + 0.6, key: 'F', label: 'Put ' + nameOf(it, 'the') + ' down here', use: function(){ act('toDock'); } });
+      if (it && (it.kind === 'paint' || it.kind === 'boards' || it.kind === 'tiles')) add({ aimAt: V(DOCK.x, 0.2, DOCK.z), aimR: 0.7, pos: DOCK, reach: RULES.itemReach + 0.6, key: 'F', label: 'Put ' + nameOf(it, 'the') + ' down here', use: function(){ act('toDock'); } });
       if (atDock && free) add({ pos: DOCK, reach: RULES.itemReach, key: 'HOLD', label: 'Pick up the delivery box', use: function(){ act('pickUp', atDock.id); }, obj: see(atDock) });
       if (it && it.kind === 'parcel'){
         if (!atDock) add({ pos: DOCK, reach: RULES.itemReach, key: 'F', aimAt: V(DOCK.x, 0.2, DOCK.z), aimR: 0.6, label: 'Put the delivery box down', use: function(){ act('toDock'); } });
@@ -2659,8 +2813,11 @@
       if (it && it.kind === 'rag') state.spills.forEach(function(s){
         add({ pos: V(s.x, 0, s.z), reach: 1.75, key: 'LMB', label: 'Wipe the table', use: function(){ startWipe(s.id); }, obj: spillMeshes[s.id] });
       });
-      ['roller', 'mallet', 'rag'].forEach(function(kind){
+      restoreFocus(add, it, free);
+      ['roller', 'mallet', 'rag', 'bag'].forEach(function(kind){
         var o = state.items[state.tools[kind]], at = place.home[kind].pos;
+        if (kind === 'bag' && o.at === 'surface'){ if (free) add({ pos: V(o.x, 0, o.z), reach: RULES.itemReach, key: 'E', label: 'Pick up the trash bag', use: function(){ act('pickUp', o.id); }, obj: see(o) }); return; }
+        if (it === o && kind === 'bag' && o.load > 0) return;   // (a bag with trash in it: into the bin first)
         if (it === o) add({ pos: at, reach: 1.7, key: 'E', label: 'Put ' + KINDS[kind].the + ' back', use: function(){ act('putHome'); } });
         else if (free && o.at === 'home') add({ pos: at, reach: 1.7, key: 'E', label: 'Take ' + KINDS[kind].the, use: function(){ act('pickUp', o.id); }, obj: see(o) });
       });
@@ -2671,12 +2828,16 @@
         if (bucket && bucket.color === it.color && it.load >= 0.999) add({ pos: whereOf(bucket), reach: 1.6, key: 'E', bias: -0.5, label: 'The roller is full of paint' });
         else if (bucket) add({ pos: whereOf(bucket), reach: 1.6, key: 'E', bias: -0.5, label: 'Dip the roller in the ' + lookItem('wall', bucket.color).name.toLowerCase(), use: function(){ startDip(bucket); }, obj: see(bucket) });
         var pw = lookedAt('wall');
-        if (pw){
-          var cur = state.decor.walls[pw.id] || 'cream', dist = fromWall(pw);
-          var lw = !(it.load > 0) ? 'Dip the roller in paint first' : cur === it.color ? 'This part of the wall has that colour already'
-                 : dist < ROLL.near ? 'Step back from the wall a little' : dist > ROLL.far ? 'Go closer to the wall' : null;
-          add(lw ? { pos: me3.position, reach: 9, key: 'LMB', bias: 4, label: lw } : { pos: me3.position, reach: 9, key: 'LMB', bias: -1, label: 'Paint the wall', use: function(){ startRolling(pw); } });
+        if (pw){   // (House Flipper 2: two clicks mark the area, then the roller is held and led over it)
+          var dist = fromWall(pw), hc = hit.c, hy = hit.y, inZone = zone && sameLine(zone, pw) && hc >= zone.c0 && hc <= zone.c1 && hy >= zone.y0 && hy <= zone.y1;
+          var lw = dist < ROLL.near ? 'Step back from the wall a little' : dist > ROLL.far ? 'Go closer to the wall' : null;
+          if (lw) add({ pos: me3.position, reach: 9, key: 'LMB', bias: 4, label: lw });
+          else if (inZone) add(!(it.load > 0) ? { pos: me3.position, reach: 9, key: 'LMB', bias: 4, label: 'Dip the roller in paint first' }
+                                               : { pos: me3.position, reach: 9, key: 'LMB', bias: -1, label: 'Hold: paint the marked area (' + (bigRoller ? 'large' : 'small') + ' roller, R)', use: function(){ startRolling(pw); } });
+          else if (zonePick && sameLine(zonePick, pw)) add({ pos: me3.position, reach: 9, key: 'LMB', bias: -1, label: 'Click: the other corner of the area to paint', use: function(){ setZone(pw, hc, hy); } });
+          else add({ pos: me3.position, reach: 9, key: 'LMB', bias: -1, label: 'Click: a corner of the area to paint', use: function(){ zonePick = lineOf(pw); zonePick.c = hc; zonePick.y = hy; zone = null; showZone(); } });
         }
+        if (zone || zonePick) add({ pos: me3.position, reach: 9, key: 'F', bias: 2, label: 'Clear the marked area', use: function(){ zone = null; zonePick = null; showZone(); } });
       }
       // the mallet: at a square of the floor, with a pack of boards beside him
       if (it && it.kind === 'mallet'){
@@ -2756,6 +2917,8 @@
     // what a bucket / a pack is for, in a few words
     function thingNote(o){
       if (o.kind === 'roller') return o.color && o.load > 0 ? ' (' + lookItem('wall', o.color).name.toLowerCase() + ')' : '';
+      if (o.kind === 'tiles') return ' (' + lookItem('tile', o.tile).name.toLowerCase() + ', ' + o.left + (o.left === 1 ? ' wall panel' : ' wall panels') + ')';
+      if (o.kind === 'bag') return ' (' + (o.load || 0) + ' of ' + RULES.restore.bagHolds + ')';
       if (o.kind === 'paint') return ' (' + lookItem('wall', o.color).name.toLowerCase() + ', ' + o.left + (o.left === 1 ? ' wall panel' : ' wall panels') + ')';
       if (o.kind === 'boards') return ' (' + lookItem('floor', o.floor).name.toLowerCase() + ', ' + o.left + (o.left === 1 ? ' square' : ' squares') + ')';
       return '';
@@ -2842,7 +3005,7 @@
       });
       if (!it && shown.carry !== null && shown.carry !== 'tool' && !heldProp){ shown.carry = null; play.setCarry(null); }   // ('tool': the ladle while stirring)
       // the line above the hint: cutting, a short message, or what he carries
-      var label = it ? 'Carrying ' + nameOf(it, 'a') + (it.kind === 'parcel' ? ': ' + goodsText(it.goods) : thingNote(it)) : '', ob = state.board && state.items[state.board];
+      var label = it ? 'Carrying ' + nameOf(it, 'a') + (it.kind === 'parcel' ? ': ' + goodsText(it.goods) : thingNote(it)) + (canThrow(it) ? (charge ? '   \u00b7   let go of the right mouse button to throw' : '   \u00b7   right mouse: Throw') : '') : '', ob = state.board && state.items[state.board];
       if (cutting && ob && cutAxis(ob)){
         var pl = CUTS[ob.kind];
         label = 'Slide the mouse sideways, pull it down to cut   \u00b7   cut ' + (cutCount(ob) + 1) + ' of ' + (pl.a + pl.b);
@@ -2861,7 +3024,7 @@
     // size of its model in a cannon-es world, against the floor and the furniture's boxes. Once it lies
     // still it is put down there (at 'surface', tilted as it fell); landing in a pot or in front of a
     // guest waiting for that bowl counts as putting it in / serving it.
-    var phys = null, falling = {};   // falling: id -> { body, off (model origin from the box's middle, in the box's frame), q (model turn in the box's frame), t }
+    var phys = null, falling = {}, FRONT_WALL = 9.9;   // (where the front wall's inside is)   // falling: id -> { body, off (model origin from the box's middle, in the box's frame), q (model turn in the box's frame), t }
     var UPRIGHT = { bowl: true, stew: true, dirty: true, paint: true, parcel: true, boards: true };   // (these land the right way up: bowls do not spill)
     function physics(){
       if (phys || !window.CANNON) return phys;
@@ -2869,6 +3032,8 @@
       // (the plain broadphase: the sweep-and-prune one let things fall through tables here)
       w.allowSleep = true; w.defaultContactMaterial.friction = 0.45; w.defaultContactMaterial.restitution = 0.12;
       var ground = new C.Body({ mass: 0, shape: new C.Plane() }); ground.quaternion.setFromEuler(-Math.PI / 2, 0, 0); w.addBody(ground);
+      var front = new C.Body({ mass: 0, shape: new C.Box(new C.Vec3(14, 2, 0.15)) }); front.position.set(0, 2, FRONT_WALL + 0.15); w.addBody(front);   // (the front wall has no furniture box)
+      var ceil = new C.Body({ mass: 0, shape: new C.Box(new C.Vec3(16, 0.1, 18)) }); ceil.position.set(0, 3.95, 0); w.addBody(ceil);
       phys = { C: C, world: w, statics: [], sig: '' };
       return phys;
     }
@@ -2897,8 +3062,8 @@
       });
     }
     // let the thing in his hands fall from where it is held
-    function letFall(it){
-      hpLog('letFall', it.kind);
+    function letFall(it, vel){   // vel: thrown (m/s, [x, y, z]); none: let go
+      hpLog('letFall', it.kind, vel ? 'thrown' : '');
       var v = objs[it.id], P = physics();
       play.setCarry(null); shown.carry = null;
       if (!v || !P){ state.carry = null; it.at = 'surface'; var c0 = ctx.getChef(); it.x = c0.position.x + Math.sin(c0.rotation.y) * 0.6; it.y = 0; it.z = c0.position.z + Math.cos(c0.rotation.y) * 0.6; it.rot = 0; delete it.tilt; return; }
@@ -2923,10 +3088,164 @@
       body.position.set(mid.x, mid.y, mid.z); body.sleepSpeedLimit = 0.12; body.sleepTimeLimit = 0.35;
       var ch = ctx.getChef();   // (a little of his walking goes along)
       if (ch && ctx.isMoving()){ body.velocity.set(Math.sin(ch.rotation.y) * 0.8, 0, Math.cos(ch.rotation.y) * 0.8); }
+      if (vel && ch){   // (thrown while the view is at a wall: it starts on his side of it, not behind it)
+        var o0 = V(ch.position.x, mid.y, ch.position.z), to = mid.clone().sub(o0), len = to.length();
+        if (len > 1e-3){ to.divideScalar(len); var r0 = Math.max(size.x, size.z) / 2, hitAt = sightHit(o0, to); if (hitAt < len + r0){ var nm = o0.clone().addScaledVector(to, Math.max(0, hitAt - r0 - 0.03)); wp.add(nm.clone().sub(mid)); mid.copy(nm); body.position.set(mid.x, mid.y, mid.z); } }
+      }
+      if (vel) body.velocity.set(body.velocity.x + vel[0], vel[1], body.velocity.z + vel[2]);
+      if (vel) tooMany();   // (room for this one)
       P.world.addBody(body);
       state.carry = null; it.at = 'falling'; it.x = wp.x; it.y = wp.y; it.z = wp.z;
-      falling[it.id] = { body: body, off: wp.clone().sub(mid), q: wq.clone(), t: 0 };
+      var fl = falling[it.id] = { body: body, off: wp.clone().sub(mid), q: wq.clone(), t: 0, thrown: !!vel, hit: false, knocked: false, settle: false, settled: false };
+      body.addEventListener('collide', function(e){ hitBy(it.id, fl, e); });
       delete it.tilt;
+    }
+    // ---------- throwing ----------------------------------------------------------------------
+    // While something small is held with the left mouse button, the right one charges a throw (the ring
+    // fills); letting it go throws it where he looks, a little upwards. A ring on the floor shows where it lands.
+    var charge = null, marker = null, sounds = null, lastCarried = null;   // charge: { t }; sounds: names played (tests)
+    function heard(name){ if (sounds) sounds.push(name); }
+    function canThrow(it){ return !!it && it.at === 'hand' && (RULES.carry.throwKinds.indexOf(it.kind) >= 0 || (it.kind === 'bag' && it.load > 0)); }
+    function busyHands(){ return hold || !!pc || !!cutting || !!pouring || !!stirring || !!wiping || !!heldProp || !!movingProp || !!movingTable || !!movingChair; }
+    function chargeNow(){ return charge ? Math.min(1, charge.t / RULES.carry.chargeTime) : 0; }
+    function startCharge(){ if (charge || busyHands() || !canThrow(carried())) return false; charge = { t: 0 }; return true; }
+    function cancelCharge(){ charge = null; if (marker) marker.visible = false; }
+    function releaseCharge(){
+      if (!charge) return false;
+      var c = chargeNow(); cancelCharge();
+      return c >= RULES.carry.minCharge && throwNow(c);
+    }
+    var TH = { dir: V(), p: V(), v: V(), box: new T.Box3() };
+    function throwDir(){ camera.getWorldDirection(TH.dir); return [TH.dir.x, TH.dir.y, TH.dir.z]; }
+    function throwVel(dir, c){   // the speed it leaves his hand with: lifted a little above where he looks
+      var C0 = RULES.carry, h = Math.hypot(dir[0], dir[2]), pitch = Math.min(89, Math.atan2(dir[1], h) * 180 / Math.PI + C0.lift) * Math.PI / 180;
+      var yaw = h > 1e-6 ? Math.atan2(dir[0], dir[2]) : 0, sp = C0.throwMin + (C0.throwMax - C0.throwMin) * c;
+      return [Math.sin(yaw) * Math.cos(pitch) * sp, Math.sin(pitch) * sp, Math.cos(yaw) * Math.cos(pitch) * sp];
+    }
+    function throwNow(c, dir){
+      var it = carried(); if (!it || !objs[it.id]) return false;
+      dir = dir || throwDir();
+      if (!act('throw', { dir: dir, charge: c })) return false;
+      letFall(it, throwVel(dir, c));
+      throwSound(c); heard('throw');
+      return true;
+    }
+    function tooMany(){   // more in the air than allowed: the one longest in the air lies down where it is
+      var ids = Object.keys(falling); if (ids.length < RULES.carry.maxFlying) return;
+      ids.sort(function(a, b){ return falling[b].t - falling[a].t; });
+      var id = ids[0], f = falling[id], it = state.items[id], v = objs[id];
+      phys.world.removeBody(f.body); delete falling[id];
+      if (it && v) landed(it, v.obj.position.clone(), v.obj.quaternion.clone());
+    }
+    function hitBy(id, f, e){   // something falling touched something
+      var o = e.body, imp = 0;
+      try { imp = Math.abs(e.contact.getImpactVelocityAlongNormal()); } catch (er){}
+      if (o.hpGuest !== undefined){
+        if (f.thrown && !f.hit){ f.hit = true; if (o.hpGuest && act('hit', o.hpGuest)) say('Hey! Watch it!'); }
+        return;
+      }
+      if (!f.knocked && imp >= RULES.carry.landSound){ f.knocked = true; knockSound(Math.min(1, imp / 6) * Math.max(0.15, nearChef(state.items[id], 12))); heard('land'); }
+      if (f.thrown && Math.abs(e.contact.ni.y) > 0.7) f.settle = true;   // (on something flat: it does not slide far)
+    }
+    // where it would land if thrown now: the same flight, without what it might hit on the way
+    function preview(c, dir){
+      var it = carried(), v = it && objs[it.id]; if (!v) return null;
+      TH.box.setFromObject(v.obj); TH.box.getCenter(TH.p);
+      var half = (TH.box.max.y - TH.box.min.y) / 2, vel = throwVel(dir || throwDir(), c), dt = 1 / 60, damp = Math.pow(1 - 0.05, dt);
+      TH.v.set(vel[0], vel[1], vel[2]);
+      var obs = ctx.getObstacles ? ctx.getObstacles() : [];
+      for (var i = 0; i < 180; i++){
+        TH.v.y -= 9.82 * dt; TH.v.multiplyScalar(damp);
+        var nx = TH.p.x + TH.v.x * dt, ny = TH.p.y + TH.v.y * dt, nz = TH.p.z + TH.v.z * dt, ground = 0, wall = nz > FRONT_WALL;
+        for (var k = 0; k < obs.length; k++){
+          var b = obs[k], top = b.top || 0;
+          if (nx < b.minX || nx > b.maxX || nz < b.minZ || nz > b.maxZ) continue;
+          if (top <= TH.p.y - half + 0.02) ground = Math.max(ground, top); else wall = true;
+        }
+        if (wall) return [TH.p.x, groundAt(TH.p.x, TH.p.z, TH.p.y - half), TH.p.z];
+        TH.p.set(nx, ny, nz);
+        if (ny - half <= ground) return [nx, ground, nz];
+      }
+      return [TH.p.x, groundAt(TH.p.x, TH.p.z, TH.p.y), TH.p.z];
+    }
+    function groundAt(x, z, below){
+      var g = 0, obs = ctx.getObstacles ? ctx.getObstacles() : [];
+      for (var k = 0; k < obs.length; k++){ var b = obs[k], t = b.top || 0; if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && t <= below + 0.02) g = Math.max(g, t); }
+      return g;
+    }
+    function showMarker(){
+      if (!charge || !carried()){ if (marker) marker.visible = false; return; }
+      var p = preview(chargeNow()); if (!p) return;
+      if (!marker){
+        marker = new T.Mesh(new T.RingGeometry(0.1, 0.125, 32), new T.MeshBasicMaterial({ color: 0xfff1c4, transparent: true, opacity: 0.9, depthWrite: false, side: T.DoubleSide }));
+        marker.rotation.x = -Math.PI / 2; marker.renderOrder = 5; root.add(marker);
+      }
+      marker.position.set(p[0], p[1] + 0.012, p[2]); marker.visible = true;
+    }
+    function stepThrow(dt){
+      throwClock += dt;
+      var it = carried();
+      if (charge && (busyHands() || !canThrow(it))) cancelCharge();
+      if (charge) charge.t += dt;
+      showMarker();
+      var now = it && !HOME[it.kind] && it.at === 'hand' ? it.id : heldProp ? 'p:' + heldProp.key : null;   // (picked up with the mouse: a soft knock)
+      if (now !== null && now !== lastCarried){ pickSound(); heard('pick'); }
+      lastCarried = now;
+    }
+    window.addEventListener('mousedown', function(e){ if (e.button === 2 && document.pointerLockElement) startCharge(); });
+    window.addEventListener('mouseup', function(e){ if (e.button === 2) releaseCharge(); });
+    if (play.extraRing) play.extraRing(function(){ return charge ? chargeNow() : null; });
+    function pickSound(){
+      var A = sound(); if (!A) return;
+      try {
+        var t = A.currentTime, o = A.createOscillator(), g = A.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(320, t); o.frequency.exponentialRampToValueAtTime(180, t + 0.06);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+        o.connect(g); g.connect(A.destination); o.start(t); o.stop(t + 0.07);
+      } catch (e) { /* no sound then */ }
+    }
+    function throwSound(c){
+      var A = sound(); if (!A) return;
+      try {
+        var t = A.currentTime, n = Math.floor(A.sampleRate * 0.18), buf = A.createBuffer(1, n, A.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < n; i++){ var u = i / n; d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * u); }
+        var src = A.createBufferSource(); src.buffer = buf;
+        var flt = A.createBiquadFilter(); flt.type = 'bandpass'; flt.Q.value = 1.2; flt.frequency.setValueAtTime(700, t); flt.frequency.exponentialRampToValueAtTime(1800, t + 0.18);
+        var gn = A.createGain(); gn.gain.value = 0.12 + 0.25 * c;
+        src.connect(flt); flt.connect(gn); gn.connect(A.destination); src.start(t);
+      } catch (e) { /* no sound then */ }
+    }
+    // ---------- what falling things meet: things lying about, the guests and the staff ----------------
+    var resting = { sig: '', bodies: [] }, figures = {}, FIG = [];   // figures: key -> body (while something thrown flies)
+    var RESTING_AT = { surface: true, board: true, pass: true, table: true, dock: true };
+    function syncResting(){
+      var near = [], ids = Object.keys(falling);
+      if (ids.length) Object.keys(state.items).forEach(function(id){
+        var o = state.items[id], v = objs[id]; if (!RESTING_AT[o.at] || !v || !v.obj.parent || !num(o.x) || !num(o.z)) return;
+        if (ids.some(function(fid){ var p = falling[fid].body.position; return Math.hypot(p.x - o.x, p.z - o.z) < 3; })) near.push(id + '@' + o.x.toFixed(2) + ',' + (num(o.y) ? o.y : 0).toFixed(2) + ',' + o.z.toFixed(2));
+      });
+      var sig = near.join('|'); if (sig === resting.sig) return;
+      resting.sig = sig;
+      resting.bodies.forEach(function(b){ phys.world.removeBody(b); }); resting.bodies = [];
+      var C = phys.C, bx = new T.Box3(), sz = V(), md = V();
+      near.forEach(function(k){
+        var v = objs[k.split('@')[0]]; v.obj.updateMatrixWorld(true); bx.setFromObject(v.obj); if (bx.isEmpty()) return;
+        bx.getSize(sz); bx.getCenter(md);
+        var b = new C.Body({ mass: 0, shape: new C.Box(new C.Vec3(Math.max(0.02, sz.x / 2), Math.max(0.02, sz.y / 2), Math.max(0.02, sz.z / 2))) });
+        b.position.set(md.x, md.y, md.z); phys.world.addBody(b); resting.bodies.push(b);
+      });
+    }
+    function syncFigures(on){
+      var want = {};
+      if (on){
+        state.guests.forEach(function(g, gi){ var v = views[g.id]; if (g.phase !== 'away' && v && v.info.group && v.info.group.visible !== false) want['g:' + g.id] = { p: v.info.group.getWorldPosition(FIG[gi] || (FIG[gi] = V())), id: g.id }; });
+        [['w', ctx.getWaiter], ['c', ctx.getCleaner]].forEach(function(s){ var a = s[1] && s[1](); if (a && a.ready() && (!a.shown || a.shown()) && a.pos()) want[s[0]] = { p: a.pos(), id: '' }; });
+      }
+      Object.keys(figures).forEach(function(k){ if (!want[k]){ phys.world.removeBody(figures[k]); delete figures[k]; } });
+      Object.keys(want).forEach(function(k){
+        var b = figures[k];
+        if (!b){ b = figures[k] = new phys.C.Body({ mass: 0, shape: new phys.C.Box(new phys.C.Vec3(0.25, 0.85, 0.25)) }); b.hpGuest = want[k].id; phys.world.addBody(b); }
+        b.position.set(want[k].p.x, 0.85, want[k].p.z);
+      });
     }
     // a decor thing let fall the same way (props: key -> the same as falling, for the decor)
     var propFalling = {};
@@ -3238,8 +3557,12 @@
     }
     var spillTex = null, spillMeshes = {};
     function stepFalling(dt){
-      var ids = Object.keys(falling); if (!ids.length || !phys) return;
-      phys.world.step(1 / 60, dt, 4);
+      var ids = Object.keys(falling);
+      if (!ids.length || !phys){ if (phys && (resting.bodies.length || Object.keys(figures).length)){ syncResting(); syncFigures(false); } return; }
+      var thrown = ids.some(function(id){ return falling[id].thrown; });
+      syncResting(); syncFigures(thrown);
+      if (thrown) phys.world.step(1 / 120, dt, 8); else phys.world.step(1 / 60, dt, 4);   // (thrown: finer steps, so nothing flies through a table)
+      ids.forEach(function(id){ var f = falling[id]; if (f && f.settle && !f.settled){ f.settled = true; f.body.linearDamping = 0.6; f.body.angularDamping = 0.9; } });
       ids.forEach(function(id){
         var f = falling[id], it = state.items[id], v = objs[id];
         if (!it || it.at !== 'falling'){ phys.world.removeBody(f.body); delete falling[id]; return; }
@@ -3255,6 +3578,7 @@
       });
     }
     function landed(it, p, q){
+      if (it.kind === 'bag' && intoBin(p)){ act('emptyBag', it.id); binSound(); heard('bin'); say('In the bin!'); if (objs[it.id]) objs[it.id].placed = false; return; }
       hpLog('landed', it.kind, p.x.toFixed(2), p.y.toFixed(2), p.z.toFixed(2));
       it.at = 'surface'; it.x = +p.x.toFixed(3); it.y = Math.max(0, +p.y.toFixed(3)); it.z = +p.z.toFixed(3);
       it.rot = +Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.x * q.x)).toFixed(3);
@@ -3293,6 +3617,7 @@
     function wheelTurn(s){
       var it1 = carried(), now1 = performance.now(); if (now1 - (wheelTurn.logged || 0) > 250){ wheelTurn.logged = now1; hpLog('wheelTurn', s, 'carried', it1 && it1.kind, 'heldProp', heldProp && heldProp.key, 'movingProp', movingProp && movingProp.key, 'ghost', !!ghost); }
       var it = carried(), v = it && !HOME[it.kind] && objs[it.id];
+      if (it && it.kind === 'roller'){ bigRoller = !bigRoller; say(bigRoller ? 'Large roller (3 x 3)' : 'Small roller', 2); return; }
       if (movingTable) movingTable.rot = (movingTable.rot + s * Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
       else if (movingChair) movingChair.rot = (movingChair.rot + s * Math.PI / 8 + Math.PI * 2) % (Math.PI * 2);
       else if (movingProp) movingProp.rot = (movingProp.rot + s * (movingProp.quarter ? Math.PI / 2 : Math.PI / 8) + Math.PI * 2) % (Math.PI * 2);
@@ -3306,6 +3631,9 @@
       var it0 = carried();
       hpLog('letGo', 'hold', hold, 'pc', !!pc, 'carried', it0 && it0.kind, 'heldProp', heldProp && heldProp.key, 'movingProp', movingProp && movingProp.key + ' ok ' + movingProp.ok,
             'table', movingTable && movingTable.ok, 'chair', movingChair && movingChair.ok, 'F', (play.focusNow && play.focusNow().F || {}).label);
+      if (rolling){ stopRolling(); return; }   // (the roller comes off the wall)
+      if (scrub || winWipe){ scrub = null; winWipe = null; return; }   // (the cloth comes away from the grime / the window)
+      if (charge) cancelCharge();   // (let go while charging a throw: it is put down or dropped as always)
       if (hold || pc) return;   // (the pause card, the computer screen: clicks there are not letting go)
       if (movingChair){ putChair(false); return; }
       if (movingTable){ if (movingTable.ok) putTable(false); else { putTable(true); say('No room there \u2013 the table went back'); } return; }
@@ -3529,6 +3857,8 @@
       buildPlaces();
       showSpills();
       if (!hold){ refall(); stepFalling(dt); stepPropFalling(dt); }
+      stepThrow(dt);
+      stepRestore(dt);
       showProps(); stepMoving(); showTables(); stepTable(); stepChair();
       if (heldProp){ var hp0 = heldProp; if (hp0.home && hp0.holder.parent !== hp0.home) hp0.home.add(hp0.holder); floatAt(hp0.holder, dt, hp0.floatJump); hp0.floatJump = false; }
       if (!phys && window.CANNON && place.pot && clock > 3){ physics(); syncStatics(); }   // (ready before anything is first let go)
@@ -3819,7 +4149,7 @@
     }
     function closePC(){
       if (!pc) return;
-      pc = null; pcEl.classList.remove('on'); document.body.classList.remove('hp-hold');
+      pc = null; pcEl.classList.remove('on'); pcEl.classList.remove('tablet'); document.body.classList.remove('hp-hold');
       lockMouse();
       if (ctx.seat && ctx.seat.seated()) ctx.seat.stand();   // he gets up
     }
@@ -3943,7 +4273,7 @@
           menu().map(function(k){ return '<div class="row"><span>' + dishOf(k).name + '</span><b>' + euro(dishPrice(k)) + '</b></div>'; }).join('') + noteM + '</div></div>';
       } else if (pc.page === 'shop'){
         title = 'Shop'; sub = 'Things for the restaurant';
-        var cat = pc.shopCat || 'kitchen', CATS = [['kitchen', 'Kitchen'], ['room', 'Room'], ['furniture', 'Furniture'], ['walls', 'Walls'], ['floors', 'Floors'], ['expand', 'Expand'], ['recipes', 'Recipes'], ['staff', 'Staff']];
+        var cat = pc.shopCat || 'kitchen', CATS = [['kitchen', 'Kitchen'], ['room', 'Room'], ['furniture', 'Furniture'], ['walls', 'Walls'], ['tiles', 'Tiles'], ['floors', 'Floors'], ['expand', 'Expand'], ['recipes', 'Recipes'], ['staff', 'Staff']];
         var items = '<div class="cats">' + CATS.map(function(c){ return '<button class="cat' + (c[0] === cat ? ' on' : '') + '" data-do="cat:' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>';
         function card(picHtml, name, price, text, action){
           return '<div class="card good">' + '<div class="pic">' + picHtml + '</div>' +
@@ -3962,15 +4292,15 @@
             n >= FURNITURE_MAX ? '<span class="tag here">Enough</span>' : waiting ? '<span class="tag">Place the last one first</span>' : buyBtn('furniture:' + t.key, t.price));
         });
         else {
-          var part = cat === 'walls' ? 'wall' : 'floor';
+          var part = cat === 'walls' ? 'wall' : cat === 'tiles' ? 'tile' : 'floor';
           LOOK[part].forEach(function(t){
             var id = part + ':' + t.key;
             var pic = t.swatch ? '<i class="swatch" style="background:' + t.swatch + '"></i>' : '<i class="swatch" style="background:#3a2414 url(' + t.img + ') center/120px"></i>';
             items += card(pic, t.name + (part === 'wall' ? ' paint' : ''), t.price,
-              part === 'wall' ? 'A bucket with a roller, for ' + PAINT_COVERS + ' wall panels. Paint them one by one.' : 'A pack for ' + FLOOR_COVERS + ' squares of floor. Lay them one by one.',
+              part === 'wall' ? 'A bucket with a roller, for ' + PAINT_COVERS + ' wall panels. Paint them one by one.' : part === 'tile' ? 'A pack of ' + RULES.restore.tileCovers + ' tiles: one covers a wall panel. Put the pack down near the wall, then hold the left mouse button at the wall.' : 'A pack for ' + FLOOR_COVERS + ' squares of floor. Lay them one by one.',
               buyBtn('buylook:' + id, t.price));
           });
-          items += '<p class="muted small" style="color:#ead9b8">Delivered to the storeroom like supplies. Carry it to the dining room and put it down there (F). Paint with the roller from the storeroom: dip it in the bucket (E), then hold the left mouse button at a wall and move the mouse. Lay boards with the rubber mallet: look at a square beside the pack, left mouse button, mouse up and down to knock.</p>';
+          items += '<p class="muted small" style="color:#ead9b8">' + (pc.tablet ? 'Bought on the tablet, it stands in front of you at once.' : 'Delivered to the storeroom like supplies. Carry it to the dining room and put it down there (F).') + ' Paint with the roller from the storeroom: dip it in the bucket (E), then hold the left mouse button at a wall and move the mouse. Lay boards with the rubber mallet: look at a square beside the pack, left mouse button, mouse up and down to knock.</p>';
         }
         var placedN = state.furniture.filter(function(f){ return f.placed; }).length;
         var info = '<div class="card note"><h4>The restaurant</h4>' +
@@ -4021,13 +4351,13 @@
           '<div class="col" style="flex:1"><div class="card note"><h4>Earlier days</h4>' + days + '</div></div>';
       }
       pcScreen.innerHTML =
-        '<div class="side"><div class="logo"><i>' + ICON.pot + '</i><span>Hot Pot Go<small>Back office</small></span></div>' +
+        '<div class="side"><div class="logo"><i>' + ICON.pot + '</i><span>Hot Pot Go<small>' + (pc.tablet ? 'Tablet' : 'Back office') + '</small></span></div>' +
         '<button class="nav' + (pc.page === 'supplies' ? ' on' : '') + '" data-do="page:supplies">Supplies</button>' +
         '<button class="nav' + (pc.page === 'accounts' ? ' on' : '') + '" data-do="page:accounts">Accounts</button>' +
         '<button class="nav' + (pc.page === 'reviews' ? ' on' : '') + '" data-do="page:reviews">Reviews</button>' +
         '<button class="nav' + (pc.page === 'menu' ? ' on' : '') + '" data-do="page:menu">Menu</button>' +
         '<button class="nav' + (pc.page === 'shop' ? ' on' : '') + '" data-do="page:shop">Shop</button>' +
-        '<span class="grow"></span><button class="nav out" data-do="close">Get up<kbd>E</kbd></button></div>' +
+        '<span class="grow"></span><button class="nav out" data-do="close">' + (pc.tablet ? 'Close<kbd>Tab</kbd>' : 'Get up<kbd>E</kbd>') + '</button></div>' +
         '<div class="main"><div class="top"><h2>' + title + '<small>' + sub + '</small></h2><span class="grow"></span>' +
         '<span class="chip' + (day.phase === 'open' ? ' open' : day.phase === 'prep' ? '' : ' late') + '"><i></i><span class="when">' + when + '</span></span>' +
         '<span class="chip till"><i></i>' + signed(state.money) + '</span></div><div class="page">' + html + '</div></div>';
@@ -4047,6 +4377,11 @@
         var ft = furnitureItem(k);
         if (ft && act('buyFurniture', k)){ pc.said = [ft.name + ' \u2013 bought! Get up and place it.', 'ok']; saveNow(false); }
         else pc.said = ['This is not possible.', 'warn'];
+      }
+      else if (p[0] === 'buylook' && pc.tablet){
+        var hid = k + ':' + p[2], ht = lookItem(k, p[2]), spot = spotAhead();
+        if (ht && spot && act('buyLookHere', { id: hid, x: spot.x, z: spot.z, rot: spot.rot })){ pc.said = [ht.name + ' \u2013 bought! It stands in front of you.', 'ok']; saveNow(false); }
+        else pc.said = [!ht || state.money < ht.price ? 'This is not possible.' : !spot ? 'No room in front of you \u2013 step into the open.' : 'Use up the buckets and packs you have first.', 'warn'];
       }
       else if (p[0] === 'buylook'){
         var lid = k + ':' + p[2], lt = lookItem(k, p[2]);
@@ -4081,7 +4416,290 @@
       var k = e.key.toLowerCase();
       if (k === 'e' || k === 'escape') closePC();
     });
+    window.addEventListener('keydown', function(e){ if (e.repeat || pc || hold || e.key.toLowerCase() !== 'r') return; var it = carried(); if (it && it.kind === 'roller'){ bigRoller = !bigRoller; say(bigRoller ? 'Large roller (3 x 3)' : 'Small roller', 2); } });
+    // the tablet: Tab opens it anywhere (not while sitting at the computer, paused or busy with the hands), Tab closes it
+    window.addEventListener('keydown', function(e){
+      if (e.key !== 'Tab') return;
+      e.preventDefault();
+      if (e.repeat) return;
+      toggleTablet();
+    });
 
+    // ---------- restoring the restaurant (House Flipper style) -------------------------------
+    // Grime on walls and floor: the cloth held on it with the left mouse button scrubs it off (it fades).
+    // Trash lying about: with the trash bag in his hand a left click puts a piece in; a full bag goes into
+    // the bin in the cleaning closet (E there, or thrown in). The front windows: the left mouse button held
+    // with the cloth, he looks over the glass and wipes off what the view passes over. Wall tiles: a pack
+    // put down near a wall, the left mouse button held at a wall panel tiles it. Tab: the tablet (shop).
+    var RS = RULES.restore, scrub = null, winWipe = null;   // scrub: { id }; winWipe: { id }
+    var WIN = { w: 1.3, h: 1.15, sill: 1.05, z: 9.97, list: [{ id: 'w0', x: -7.6 }, { id: 'w1', x: -4.4 }, { id: 'w2', x: 0.75 }] };
+    function lookThing(part, key){
+      if (part === 'wall') return { kind: 'paint', color: key, left: PAINT_COVERS };
+      if (part === 'tile') return { kind: 'tiles', tile: key, left: RS.tileCovers };
+      return { kind: 'boards', floor: key, left: FLOOR_COVERS };
+    }
+    function winCells(){ return RS.windowCells[0] * RS.windowCells[1]; }
+    function dirtyCells(share, had){   // a window's cells, each dirty with this chance (what was dirty stays so)
+      var s = ''; for (var i = 0; i < winCells(); i++) s += (had && had[i] === '1') || Math.random() < share ? '1' : '0';
+      return s;
+    }
+    function windowDirt(id){ var s = state.windows[id]; if (typeof s !== 'string') return 0; var n = 0; for (var i = 0; i < s.length; i++) if (s[i] === '1') n++; return n / winCells(); }
+    function restoreDirt(){   // what grime, trash and dirty windows take off "clean" (in floor stains)
+      var w = 0; WIN.list.forEach(function(x){ w += windowDirt(x.id); });
+      return RS.dirt.grime * state.grime.length + RS.dirt.trash * state.trash.length + RS.dirt.window * w / WIN.list.length;
+    }
+    // (a loaded game: only well-formed grime, trash and windows)
+    function cleanRestore(st){
+      st.grime = (Array.isArray(st.grime) ? st.grime : []).filter(function(g){ return !!g && num(g.id) && num(g.x) && num(g.y) && num(g.z) && num(g.size) && num(g.left) && g.left > 0 && g.left <= 1 && (g.wall === null || typeof g.wall === 'string'); }).slice(0, RS.grimeMax);
+      st.trash = (Array.isArray(st.trash) ? st.trash : []).filter(function(t){ return !!t && num(t.id) && num(t.x) && num(t.z) && (t.type === 0 || t.type === 1 || t.type === 2); }).slice(0, RS.trashMax);
+      var w = {}; WIN.list.forEach(function(x){ var s = st.windows && st.windows[x.id]; w[x.id] = typeof s === 'string' && s.length === winCells() && /^[01]+$/.test(s) ? s : dirtyCells(0); }); st.windows = w;
+      st.restored = st.restored !== false;
+      var bg = st.items[st.tools.bag]; if (bg) bg.load = num(bg.load) ? Math.max(0, Math.min(RS.bagHolds, Math.floor(bg.load))) : 0;
+    }
+    function freeAt(x, z, r){ return !ctx.floorFree || ctx.floorFree(x, z, r); }
+    function newGrimeOnWall(){
+      var S2 = ctx.surfaces; if (!S2) return null;
+      var ps = S2.panels.filter(function(p){ return p.area === 'main' && !(p.y0 > 0); }); if (!ps.length) return null;
+      var p = ps[Math.floor(Math.random() * ps.length)], size = rnd(0.35, 0.7), c = rnd(p.a + size / 2 + 0.05, p.b - size / 2 - 0.05), y = rnd(0.35, 2.1);
+      if (p.along === 'x' && p.at > 9 && WIN.list.some(function(w){ return Math.abs(c - w.x) < WIN.w / 2 + size / 2 && y + size / 2 > WIN.sill - 0.05; })) y = rnd(0.3, WIN.sill - size / 2 - 0.08);   // (not over a window)
+      var at = p.along === 'x' ? { x: c, z: p.at } : { x: p.at, z: c };
+      return { id: state.nextId++, wall: p.id, x: at.x, y: y, z: at.z, size: size, rot: rnd(0, 6.28), kind: Math.floor(rnd(0, 4)) % 4, left: 1 };
+    }
+    function newGrimeOnFloor(){
+      for (var tries = 0; tries < 30; tries++){
+        var x = rnd(-9.3, 1.6), z = rnd(-9.3, 9.3);
+        if (!freeAt(x, z, 0.45)) continue;
+        return { id: state.nextId++, wall: null, x: x, y: 0, z: z, size: rnd(0.6, 1.0), rot: rnd(0, 6.28), kind: Math.floor(rnd(0, 4)) % 4, left: 1 };
+      }
+      return null;
+    }
+    function newTrash(x, z){
+      for (var tries = 0; tries < 30; tries++){
+        var tx = x !== undefined ? x + rnd(-0.6, 0.6) : rnd(-9.3, 1.6), tz = z !== undefined ? z + rnd(-0.6, 0.6) : rnd(-9.3, 9.3);
+        if (!freeAt(tx, tz, 0.12)) continue;
+        return { id: state.nextId++, type: Math.floor(rnd(0, 3)) % 3, x: tx, z: tz, rot: rnd(0, 6.28) };
+      }
+      return null;
+    }
+    function firstMess(){   // a new restaurant: grime, trash, dirty windows (once the room is built)
+      var i, g;
+      for (i = 0; i < RS.grimeStart.wall; i++){ g = newGrimeOnWall(); if (g) state.grime.push(g); }
+      for (i = 0; i < RS.grimeStart.floor; i++){ g = newGrimeOnFloor(); if (g) state.grime.push(g); }
+      for (i = 0; i < RS.trashStart; i++){ g = newTrash(); if (g) state.trash.push(g); }
+      WIN.list.forEach(function(w){ state.windows[w.id] = dirtyCells(RS.windowStart); });
+      state.restored = true;
+    }
+    function dirtyAgain(){
+      for (var i = 0; i < RS.grimeDaily && state.grime.length < RS.grimeMax; i++){ var g = newGrimeOnWall(); if (g) state.grime.push(g); }
+      WIN.list.forEach(function(w){ state.windows[w.id] = dirtyCells(RS.windowDaily, state.windows[w.id]); });
+    }
+    function leaveTrash(g){   // a guest who leaves sometimes leaves a napkin, a can or a bottle by his chair
+      if (!state.restored || state.trash.length >= RS.trashMax || Math.random() >= RS.trashChance) return;
+      var v = views[g.id]; if (!v || !v.info.group) return;
+      var p = v.info.group.getWorldPosition(V()), t = newTrash(p.x, p.z); if (t) state.trash.push(t);
+    }
+    function binAt(){ return V(RS.bin.x, 0, RS.bin.z); }
+    function intoBin(p){ return Math.hypot(p.x - RS.bin.x, p.z - RS.bin.z) < RS.bin.r + 0.2 && p.y < RS.bin.h + 0.35; }
+    function binSound(){ knockSound(0.8); setTimeout(function(){ knockSound(0.4); }, 90); }
+    // a place on the floor in front of him for something bought on the tablet
+    function spotAhead(){
+      var me = ctx.getChef(); if (!me) return null;
+      for (var d = 1.0; d <= 1.6; d += 0.3){ var x = me.position.x + Math.sin(me.rotation.y) * d, z = me.position.z + Math.cos(me.rotation.y) * d; if (freeAt(x, z, 0.3)) return { x: +x.toFixed(3), z: +z.toFixed(3), rot: +me.rotation.y.toFixed(3) }; }
+      return null;
+    }
+    // ---- the tablet ----
+    var tabEl = document.createElement('div'); tabEl.className = 'hp-tab off'; tabEl.innerHTML = '<i></i><span>Tablet</span><kbd>Tab</kbd>'; document.body.appendChild(tabEl);
+    function tabletOk(){ return !hold && !startEl && !(ctx.seat && ctx.seat.seated && ctx.seat.seated()) && !cutting && !pouring && !stirring && !wiping && !scrub && !winWipe && !rolling && !laying && !heldProp && !movingProp && !movingTable && !movingChair && !charge; }
+    function toggleTablet(){
+      if (pc){ if (pc.tablet) closePC(); return; }
+      if (!tabletOk()) return;
+      openPC(); if (!pc) return;
+      pc.tablet = true; pc.page = 'shop'; pcEl.classList.add('tablet'); drawPC();
+      if (sounds) heard('tablet');
+    }
+    // ---- what is drawn: grime, trash, the bin, the windows ----
+    var grimeMeshes = {}, trashMeshes = {}, binObj = null, winViews = {}, grimeTex = null, TRASH_GEO = null;
+    function grimeMesh(g){
+      if (!grimeTex){ grimeTex = new T.TextureLoader().load('textures/stains.png'); grimeTex.encoding = T.sRGBEncoding; }
+      var geo = new T.PlaneGeometry(1, 1), uv = geo.attributes.uv, u0 = (g.kind % 2) * 0.5, v0 = g.kind < 2 ? 0.5 : 0;
+      for (var i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * 0.5, v0 + uv.getY(i) * 0.5);
+      var m = new T.Mesh(geo, new T.MeshStandardMaterial({ map: grimeTex, color: new T.Color(g.wall ? 0x7a6650 : 0x5e4c3a).convertSRGBToLinear(), transparent: true, alphaTest: 0.05, depthWrite: false, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3 }));
+      m.scale.setScalar(g.size); m.receiveShadow = true;
+      var p = g.wall && ctx.surfaces ? ctx.surfaces.panels.filter(function(x){ return x.id === g.wall; })[0] : null;
+      if (p){
+        var n = wallNormal(p); m.position.set(g.x + n.x * 0.02, g.y, g.z + n.z * 0.02);
+        m.lookAt(m.position.x + n.x, g.y, m.position.z + n.z); m.rotateZ(g.rot);
+      } else { m.rotation.set(-Math.PI / 2, 0, g.rot); m.position.set(g.x, 0.012, g.z); }
+      root.add(m); return m;
+    }
+    function trashMesh(t){
+      if (!TRASH_GEO){
+        var paper = new T.IcosahedronGeometry(0.06, 1), pp = paper.attributes.position;
+        for (var i = 0; i < pp.count; i++){ var s = 0.75 + 0.5 * Math.abs(Math.sin(i * 12.9898) * 43758.5453 % 1); pp.setXYZ(i, pp.getX(i) * s, pp.getY(i) * s * 0.8, pp.getZ(i) * s); }
+        paper.computeVertexNormals();
+        var bottle = new T.CylinderGeometry(0.032, 0.035, 0.2, 10); bottle.rotateZ(Math.PI / 2);
+        var can = new T.CylinderGeometry(0.033, 0.033, 0.12, 12); can.rotateZ(Math.PI / 2);
+        TRASH_GEO = [[paper, new T.MeshStandardMaterial({ color: 0xe9e2d2, roughness: 0.95 }), 0.045],
+                     [can, new T.MeshStandardMaterial({ color: 0xb8322a, roughness: 0.35, metalness: 0.6 }), 0.033],
+                     [bottle, new T.MeshStandardMaterial({ color: 0x3f7a3a, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 }), 0.035]];
+      }
+      var d = TRASH_GEO[t.type], m = new T.Mesh(d[0], d[1]); m.position.set(t.x, d[2], t.z); m.rotation.y = t.rot; m.castShadow = true; m.receiveShadow = true;
+      root.add(m); return m;
+    }
+    function buildBin(){
+      if (binObj || !ctx.addBox) return;
+      var g = new T.Group(), body = new T.Mesh(new T.CylinderGeometry(RS.bin.r, RS.bin.r * 0.88, RS.bin.h - 0.04, 20, 1, true), new T.MeshStandardMaterial({ color: 0x2f4a33, roughness: 0.6, metalness: 0.2, side: T.DoubleSide }));
+      body.position.y = (RS.bin.h - 0.04) / 2; g.add(body);
+      var floor = new T.Mesh(new T.CircleGeometry(RS.bin.r * 0.88, 20), body.material); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.02; g.add(floor);
+      var rim = new T.Mesh(new T.TorusGeometry(RS.bin.r, 0.018, 6, 24), new T.MeshStandardMaterial({ color: 0x23382a, roughness: 0.5 })); rim.rotation.x = Math.PI / 2; rim.position.y = RS.bin.h - 0.04; g.add(rim);
+      g.traverse(function(m){ if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; } });
+      g.position.set(RS.bin.x, 0, RS.bin.z); root.add(g); binObj = g;
+      ctx.addBox(RS.bin.x, RS.bin.z, RS.bin.r * 2, RS.bin.r * 2, RS.bin.h);
+    }
+    function madeModel(key, md){   // the trash bag: a black sack with a knot on top (standing on its origin)
+      var holder = new T.Group(), sack = new T.Mesh(new T.SphereGeometry(0.14, 16, 12), new T.MeshStandardMaterial({ color: 0x0e0e10, roughness: 0.45, metalness: 0.05 }));
+      sack.scale.set(0.95, 1.15, 0.85); sack.position.y = 0.16; holder.add(sack);
+      var knot = new T.Mesh(new T.CylinderGeometry(0.012, 0.03, 0.06, 8), sack.material); knot.position.y = 0.34; holder.add(knot);
+      holder.traverse(function(m){ if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; } });
+      md.size = V(0.27, 0.37, 0.24); md.pts = []; md.obj = holder;
+    }
+    function outsideTexture(){
+      var cv = document.createElement('canvas'); cv.width = 256; cv.height = 224; var g = cv.getContext('2d');
+      var sky = g.createLinearGradient(0, 0, 0, 224); sky.addColorStop(0, '#9fcdf0'); sky.addColorStop(0.65, '#e6eef0'); sky.addColorStop(1, '#efe4cf'); g.fillStyle = sky; g.fillRect(0, 0, 256, 224);
+      var hs = [[0, 120, 60, '#c8a98a'], [62, 96, 46, '#b98f74'], [110, 132, 70, '#d6c2a4'], [182, 108, 74, '#a98068']];
+      hs.forEach(function(h){ g.fillStyle = h[3]; g.fillRect(h[0], h[1], h[2], 224 - h[1]); g.fillStyle = 'rgba(60,45,35,.35)'; for (var y = h[1] + 12; y < 200; y += 26) for (var x = h[0] + 8; x < h[0] + h[2] - 10; x += 16) g.fillRect(x, y, 8, 12); });
+      g.fillStyle = '#8d8a82'; g.fillRect(0, 196, 256, 28);
+      var t = new T.CanvasTexture(cv); t.encoding = T.sRGBEncoding; return t;
+    }
+    function buildWindows(){
+      if (Object.keys(winViews).length) return;
+      var wt = new T.TextureLoader().load('textures/k_wood.webp'); wt.encoding = T.sRGBEncoding;
+      var wood = new T.MeshStandardMaterial({ map: wt, color: 0x9b6a45, roughness: 0.75 }), out = new T.MeshBasicMaterial({ map: outsideTexture() });
+      WIN.list.forEach(function(w){
+        var g = new T.Group(); g.position.set(w.x, WIN.sill + WIN.h / 2, WIN.z); g.rotation.y = Math.PI; root.add(g);   // (its front toward the room)
+        var glass = new T.Mesh(new T.PlaneGeometry(WIN.w, WIN.h), out); glass.position.z = -0.005; g.add(glass);
+        var f = 0.07, d = 0.08;
+        [[0, WIN.h / 2 + f / 2, WIN.w + 2 * f, f], [0, -WIN.h / 2 - f / 2, WIN.w + 2 * f, f], [-WIN.w / 2 - f / 2, 0, f, WIN.h], [WIN.w / 2 + f / 2, 0, f, WIN.h], [0, 0, 0.035, WIN.h], [0, 0, WIN.w, 0.035]].forEach(function(b){
+          var m = new T.Mesh(new T.BoxGeometry(b[2], b[3], d), wood); m.position.set(b[0], b[1], d / 2 - 0.01); m.castShadow = true; m.receiveShadow = true; g.add(m);
+        });
+        var sill = new T.Mesh(new T.BoxGeometry(WIN.w + 0.3, 0.045, 0.16), wood); sill.position.set(0, -WIN.h / 2 - f - 0.02, 0.07); sill.receiveShadow = true; g.add(sill);
+        var cv = document.createElement('canvas'); cv.width = 256; cv.height = Math.round(256 * WIN.h / WIN.w);
+        var tex = new T.CanvasTexture(cv); tex.encoding = T.sRGBEncoding;
+        var film = new T.Mesh(new T.PlaneGeometry(WIN.w, WIN.h), new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })); film.position.z = 0.002; g.add(film);
+        winViews[w.id] = { g: g, cv: cv, g2: cv.getContext('2d'), tex: tex, drawn: null };
+      });
+    }
+    function drawWindow(id){
+      var v = winViews[id], s = state.windows[id]; if (!v || v.drawn === s) return;
+      v.drawn = s; var c = v.g2, W = v.cv.width, H = v.cv.height, nx = RS.windowCells[0], ny = RS.windowCells[1], cw = W / nx, ch = H / ny;
+      c.clearRect(0, 0, W, H);
+      if (typeof s === 'string') for (var i = 0; i < s.length; i++){
+        if (s[i] !== '1') continue;
+        var cx = (Math.floor(i / ny) + 0.5) * cw, cy = (i % ny + 0.5) * ch, r = Math.max(cw, ch) * (0.95 + 0.35 * ((i * 7919) % 13) / 13);
+        var gr = c.createRadialGradient(cx, cy, 0, cx, cy, r); gr.addColorStop(0, 'rgba(120,104,82,0.62)'); gr.addColorStop(1, 'rgba(120,104,82,0)');
+        c.fillStyle = gr; c.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+      }
+      v.tex.needsUpdate = true;
+    }
+    function showRestore(){
+      if (!ctx.surfaces || !root) return;
+      buildBin(); buildWindows();
+      var live = {};
+      state.grime.forEach(function(g){
+        live[g.id] = true; var m = grimeMeshes[g.id] || (grimeMeshes[g.id] = grimeMesh(g));
+        m.material.opacity = 0.1 + 0.55 * g.left; m.visible = !g.wall || !ctx.panelShown || ctx.panelShown(ctx.surfaces.panels.filter(function(p){ return p.id === g.wall; })[0] || {});
+      });
+      Object.keys(grimeMeshes).forEach(function(id){ if (!live[id]){ var m = grimeMeshes[id]; root.remove(m); m.geometry.dispose(); m.material.dispose(); delete grimeMeshes[id]; } });
+      live = {};
+      state.trash.forEach(function(t){ live[t.id] = true; if (!trashMeshes[t.id]) trashMeshes[t.id] = trashMesh(t); });
+      Object.keys(trashMeshes).forEach(function(id){ if (!live[id]){ root.remove(trashMeshes[id]); delete trashMeshes[id]; } });
+      WIN.list.forEach(function(w){ drawWindow(w.id); });
+      var bg = state.items[state.tools.bag], bv = bg && objs[bg.id];   // (the bag fills out with what is in it)
+      if (bv) bv.obj.scale.setScalar(0.6 + 0.4 * Math.min(1, (bg.load || 0) / RS.bagHolds));
+    }
+    // ---- aiming: which grime spot, piece of trash or window the view is on ----
+    var AIM = { from: V(), dir: V(), p: V() };
+    function aimRay(){ camera.getWorldPosition(AIM.from); camera.getWorldDirection(AIM.dir); }
+    function aimGrime(){
+      aimRay(); var best = null, bt = RS.reach + 0.8;
+      state.grime.forEach(function(g){
+        var n = g.wall ? (function(){ var p = ctx.surfaces.panels.filter(function(x){ return x.id === g.wall; })[0]; return p ? wallNormal(p) : null; })() : V(0, 1, 0);
+        if (!n) return;
+        var den = AIM.dir.dot(n); if (den > -1e-3) return;
+        var t = ((g.x - AIM.from.x) * n.x + (g.y - AIM.from.y) * n.y + (g.z - AIM.from.z) * n.z) / den; if (t < 0 || t > bt) return;
+        AIM.p.copy(AIM.from).addScaledVector(AIM.dir, t);
+        if (Math.hypot(AIM.p.x - g.x, AIM.p.y - g.y, AIM.p.z - g.z) > g.size * 0.5) return;
+        best = g; bt = t;
+      });
+      return best;
+    }
+    function aimTrash(){
+      aimRay(); var best = null, bd = 0.22;
+      state.trash.forEach(function(t){
+        AIM.p.set(t.x - AIM.from.x, 0.05 - AIM.from.y, t.z - AIM.from.z); var along = AIM.p.dot(AIM.dir); if (along < 0 || along > RS.reach + 0.6) return;
+        var off = Math.sqrt(Math.max(0, AIM.p.lengthSq() - along * along)); if (off < bd){ bd = off; best = t; }
+      });
+      return best;
+    }
+    function aimWindow(){   // { w, u (0 .. 1 across the glass as drawn), v (0 .. 1 from its top) } or null
+      aimRay(); if (AIM.dir.z < 1e-3) return null;
+      var t = (WIN.z - AIM.from.z) / AIM.dir.z; if (t < 0 || t > RS.reach + 0.8) return null;
+      var x = AIM.from.x + AIM.dir.x * t, y = AIM.from.y + AIM.dir.y * t, top = WIN.sill + WIN.h, out = null;
+      WIN.list.forEach(function(w){ if (Math.abs(x - w.x) <= WIN.w / 2 && y >= WIN.sill && y <= top) out = { w: w, u: (w.x + WIN.w / 2 - x) / WIN.w, v: (top - y) / WIN.h }; });
+      return out;
+    }
+    function cellsAt(hit){   // the window's cells within the cloth's reach of where the view is
+      var nx = RS.windowCells[0], ny = RS.windowCells[1], out = [], r = RS.wipeR;
+      for (var i = 0; i < nx; i++) for (var j = 0; j < ny; j++){
+        var dx = ((i + 0.5) / nx - hit.u) * WIN.w, dy = ((j + 0.5) / ny - hit.v) * WIN.h;
+        if (dx * dx + dy * dy <= r * r) out.push(i * ny + j);
+      }
+      return out;
+    }
+    function restoreFocus(add, it, free){
+      var me = ctx.getChef(); if (!me) return;
+      if (it && it.kind === 'rag' && !wiping){
+        var gA = aimGrime();
+        if (gA) add({ pos: me.position, reach: 9, key: 'LMB', bias: -2, label: scrub ? 'Scrubbing \u2013 keep holding' : 'Hold: scrub off the grime', use: function(){ scrub = { id: gA.id }; }, obj: grimeMeshes[gA.id] });
+        var wA = aimWindow();
+        if (wA && windowDirt(wA.w.id) > 0) add({ pos: me.position, reach: 9, key: 'LMB', bias: -2, label: 'Hold: wipe the window (look over the dirt)', use: function(){ winWipe = { id: wA.w.id }; }, obj: winViews[wA.w.id] && winViews[wA.w.id].g });
+      }
+      if (it && it.kind === 'bag'){
+        var tA = aimTrash();
+        if (tA) add({ pos: me.position, reach: 9, key: 'LMB', bias: -2, label: (it.load || 0) >= RS.bagHolds ? 'The bag is full \u2013 empty it into the bin' : 'Put the trash in the bag', use: (it.load || 0) >= RS.bagHolds ? null : function(){ if (act('bagTrash', tA.id)){ pickSound(); heard('bag'); } }, obj: trashMeshes[tA.id] });
+        if (it.load > 0) add({ pos: binAt(), reach: 1.7, key: 'E', bias: -1, label: 'Empty the trash bag into the bin', aimAt: V(RS.bin.x, RS.bin.h * 0.7, RS.bin.z), aimR: 0.6, use: function(){ if (act('emptyBag')){ binSound(); heard('bin'); } }, obj: binObj });
+      }
+      if (free){
+        var pw = lookedAt('wall'), pack = pw && nearest('tiles', me.position, function(o){ return o.left > 0; }, 3.2);
+        if (pw && pack && state.decor.walls[pw.id] !== 'tile:' + pack.tile && fromWall(pw) < ROLL.far + 0.3)
+          add({ pos: me.position, reach: 9, key: 'HOLD', charge: RS.tileTime, bias: -1, label: 'Tile this wall panel (' + pack.left + ' left)', use: function(){ if (act('tile', { id: pw.id, pack: pack.id })){ knockSound(0.6); heard('tile'); } } });
+      }
+    }
+    var scrubT = 0;
+    function stepRestore(dt){
+      if (!state.restored && ctx.surfaces && place.pot && clock > 1) firstMess();
+      showRestore();
+      tabEl.classList.toggle('off', !!hold || !!startEl || !!pc);
+      var it = carried();
+      if (scrub){
+        var g = aimGrime();
+        if (!it || it.kind !== 'rag' || !g || g.id !== scrub.id) scrub = null;
+        else {
+          if (act('scrub', { id: g.id, amount: Math.min(1, dt / RS.scrubTime) })){ scrubT -= dt; if (scrubT <= 0){ scrubT = 0.45; brushSound(0.5); heard('scrub'); } }
+          if (!state.grime.some(function(x){ return x.id === scrub.id; })){ scrub = null; dingSound(0.35); heard('clean'); }
+        }
+      }
+      if (winWipe){
+        var h = aimWindow();
+        if (!it || it.kind !== 'rag') winWipe = null;
+        else if (h && h.w.id === winWipe.id){
+          var was = windowDirt(h.w.id);
+          act('wipeWindow', { id: h.w.id, cells: cellsAt(h) });
+          if (windowDirt(h.w.id) < was){ scrubT -= dt; if (scrubT <= 0){ scrubT = 0.4; brushSound(0.4); heard('scrub'); } }
+          if (was > 0 && windowDirt(h.w.id) === 0){ winWipe = null; dingSound(0.4); heard('clean'); say('The window is clean'); }
+        }
+      }
+    }
     // ---------- the saved game ---------------------------------------------------------------
     // Everything the rules know (`state`), where the chef stands and the stains on the
     // floor, as one text. `hold`: the game waits for "Continue" or "New restaurant".
@@ -4199,9 +4817,9 @@
         VEG.forEach(function(k){ if (st.store && num(st.store[k])) kept[k] = Math.max(0, Math.min(RULES.storeStock * (st.owned && st.owned.bigstore === true ? 2 : 1), Math.floor(st.store[k]))); });
         st.store = kept;
       }
-      if (ok && st.tools && typeof st.tools === 'object' && num(st.nextId)) ['roller', 'mallet', 'rag'].forEach(function(k){   // (an older game had no tools for walls and floor, or no cloth)
+      if (ok && st.tools && typeof st.tools === 'object' && num(st.nextId)) ['roller', 'mallet', 'rag', 'bag'].forEach(function(k){   // (an older game had no tools for walls and floor, or no cloth, or no trash bag)
         if (st.tools[k] !== undefined) return;
-        var t = { id: st.nextId++, kind: k, at: 'home' }; st.items[t.id] = t; st.tools[k] = t.id;
+        var t = { id: st.nextId++, kind: k, at: 'home' }; if (k === 'bag') t.load = 0; st.items[t.id] = t; st.tools[k] = t.id;
       });
       ok = ok && Object.keys(HOME).every(function(k){ var o = st.items[st.tools[k]]; return !!o && o.kind === k; });
       ok = ok && Object.keys(st.items).every(function(id){
@@ -4214,6 +4832,7 @@
       if (!ok) return null;
       var hadDecor = !!st.decor && typeof st.decor === 'object' && !!st.decor.walls && !!st.decor.floor;
       // what a newer game knows and this save does not: as in a new game
+      if (st.restored === undefined){ st.restored = true; st.windows = {}; }   // (an older restaurant: no grime or trash comes, its windows are clean)
       var fresh = newState();
       Object.keys(fresh).forEach(function(k){ if (st[k] === undefined || st[k] === null && fresh[k] !== null) st[k] = fresh[k]; });
       Object.keys(fresh.pot).forEach(function(k){ if (typeof fresh.pot[k] === 'number' && !num(st.pot[k])) st.pot[k] = fresh.pot[k]; });
@@ -4250,9 +4869,12 @@
       var decorS = { walls: {}, floor: {} }, SS = ctx.surfaces;
       if (SS){
         var oldWall = st.look && lookItem('wall', st.look.wall) ? st.look.wall : null, oldFloor = st.look && lookItem('floor', st.look.floor) ? st.look.floor : null;
-        SS.panels.forEach(function(p){ var v = hadDecor ? st.decor.walls[p.id] : oldWall; if (lookItem('wall', v) && v !== 'cream') decorS.walls[p.id] = v; });
+        SS.panels.forEach(function(p){ var v = hadDecor ? st.decor.walls[p.id] : oldWall; if ((lookItem('wall', v) && v !== 'cream') || isTile(v)) decorS.walls[p.id] = v; });
         SS.squares.forEach(function(q){ var v = hadDecor ? st.decor.floor[q.id] : oldFloor; if (lookItem('floor', v) && v !== 'tiles') decorS.floor[q.id] = v; });
       }
+      decorS.part = {};
+      if (SS && hadDecor && st.decor.part && typeof st.decor.part === 'object') SS.panels.forEach(function(p){ var pt = st.decor.part[p.id], n = paintGrid(p).n;
+        if (pt && lookItem('wall', pt.color) && typeof pt.cells === 'string' && pt.cells.length === n && /^[01]+$/.test(pt.cells)) decorS.part[p.id] = { color: pt.color, cells: pt.cells }; });
       st.decor = decorS; delete st.look;
       var rl = st.items[st.tools.roller];   // (the paint on the roller: a known one, 0 .. 1)
       if (!(rl.color && lookItem('wall', rl.color) && num(rl.load) && rl.load > 0)){ delete rl.color; delete rl.load; } else rl.load = Math.min(1, rl.load);
@@ -4260,6 +4882,7 @@
       // in the hands or at the storeroom's spots; at most DOCK_SLOTS - 1 of them, bought ones included
       function thingOf(o){
         if (!o) return null;
+        if (o.kind === 'tiles'){ if (!lookItem('tile', o.tile) || !num(o.left) || o.left < 1) return null; return { kind: 'tiles', tile: o.tile, left: Math.min(RULES.restore.tileCovers, Math.floor(o.left)) }; }
         var paint = o.kind === 'paint', max = paint ? PAINT_COVERS : FLOOR_COVERS;
         if (!(paint ? lookItem('wall', o.color) : o.kind === 'boards' && lookItem('floor', o.floor)) || !num(o.left) || o.left < 1) return null;
         var t = paint ? { kind: 'paint', color: o.color } : { kind: 'boards', floor: o.floor };
@@ -4268,7 +4891,7 @@
       var things = 0, spots = {};
       function nextSpot(){ for (var s = 1; spots[s]; s++); spots[s] = true; return s; }
       Object.keys(st.items).forEach(function(id){ var o = st.items[id];
-        if (o.kind !== 'paint' && o.kind !== 'boards') return;
+        if (o.kind !== 'paint' && o.kind !== 'boards' && o.kind !== 'tiles') return;
         var t = thingOf(o);
         if (!t || things >= DOCK_SLOTS - 1){ delete st.items[id]; if (st.carry === +id) st.carry = null; return; }
         things++; t.id = o.id; t.at = o.at === 'hand' && st.carry === +id ? 'hand' : o.at === 'surface' && num(o.x) && num(o.z) && Math.abs(o.x) < 40 && Math.abs(o.z) < 40 ? 'surface' : 'dock';
@@ -4292,7 +4915,8 @@
         if (!f.placed){ if (waiting) return false; waiting = true; }
         return true;
       }).slice(0, FURNITURE.length * FURNITURE_MAX);
-      st.bowls = Math.max(0, Math.min(Math.floor(st.bowls), RULES.bowls + (owned.bowls ? SHOP_EFFECT.bowls : 0)));   // (whole bowls, no more than the stack holds)
+      st.bowls = Math.max(0, Math.min(Math.floor(st.bowls), RULES.bowls + (owned.bowls ? SHOP_EFFECT.bowls : 0)));
+      cleanRestore(st);   // (whole bowls, no more than the stack holds)
       st.reviews = (Array.isArray(st.reviews) ? st.reviews : []).filter(function(r){
         return !!r && num(r.id) && num(r.day) && num(r.stars) && r.stars >= 1 && r.stars <= 5 && typeof r.text === 'string' && typeof r.who === 'string';
       }).slice(-60);
@@ -4363,7 +4987,7 @@
       cjob = null; cSkip = {}; cLook = 0; if (ctx.getCleaner && ctx.getCleaner().ready()) ctx.getCleaner().show(false);   // (the cleaner at his place again)
       Object.keys(spillMeshes).forEach(function(id){ var m = spillMeshes[id]; root.remove(m); m.geometry.dispose(); m.material.dispose(); delete spillMeshes[id]; });   // (the loaded game's spills are drawn anew)
       closePC(); shown.delivered = undefined; shown.stars = null; shownSurf = { walls: {}, floor: {} };
-      rolling = null; dipping = null; if (laying) stopLaying(); Object.keys(partial).forEach(function(id){ ctx.surfaces.strokes(id, null, []); }); partial = {};
+      rolling = null; dipping = null; if (laying) stopLaying(); Object.keys(partial).forEach(function(id){ ctx.surfaces.strokes(id, null, []); }); partial = {}; shownPart = {}; zone = null; zonePick = null; showZone();
       Object.keys(views).forEach(function(id){ views[id].review = undefined; });   // (their reviews are the loaded game's)
       if (ctx.seat && ctx.seat.reset) ctx.seat.reset();   // (not sitting in a loaded game)
       shown.carry = null; shown.money = null; shown.hud = null; shown.phase = undefined; shown.told = true;
@@ -4381,6 +5005,12 @@
       // the controls, as they are now (mouse and keys)
       var KEYS = [['W A S D', 'Walk (Shift: run, Space: jump), the mouse looks around'],
                   ['Left mouse, held', 'Hold a small thing in front of you; let go to put it where you look \u2013 or it drops'],
+                  ['Tab', 'The tablet: the shop (furniture, paint, tiles, flooring) \u2013 bought things come at once'],
+                  ['Left mouse, held (cloth)', 'Scrub grime off walls and floor; wipe the front windows (look over the dirt)'],
+                  ['Left mouse (trash bag)', 'Put trash in the bag; E at the bin empties it, or throw the bag in (right mouse)'],
+                  ['Left mouse, held (wall)', 'Tile a wall panel when a pack of wall tiles stands nearby'],
+                  ['Roller', 'Click two corners on a wall to mark the area, then hold the left mouse button and look over it; R or the wheel: small / large roller; F clears the area'],
+                  ['Right mouse, while holding', 'Throw it (hold longer to throw further): vegetables, sausages, empty bowls'],
                   ['Left mouse', 'Cut, stir, pour, season, wipe, sweep \u2013 the cooking and cleaning work'],
                   ['Left mouse, held long', 'On furniture: when the ring is full, carry it; let go to put it down'],
                   ['Mouse wheel', 'Turn what you hold or carry'],
@@ -4521,6 +5151,103 @@
       debugLetGo: letGo, debugTables: function(){ return ctx.tables ? ctx.tables.list().map(function(t){ return [t.x, t.z]; }) : null; },
       debugMoveTable: function(i){ var t = ctx.tables.list()[i]; if (t) startTable(t); return !!movingTable; }, debugPutTable: function(){ putTable(false); return !movingTable; }, debugProps: function(){ return { props: state.props, held: heldProp && heldProp.key, moving: movingProp && movingProp.key, movables: (ctx.getMovables ? ctx.getMovables() : []).map(function(m){ return m.key; }) }; },
       debugGrabProp: function(k){ var m = (ctx.getMovables() || []).filter(function(x){ return x.key === k; })[0]; if (m){ if (m.big) startMoving(m); else grabProp(m); } return !!m; }, debugPutMoving: function(){ putMoving(); return !movingProp; }, debugFalling: function(){ return Object.keys(falling).length; },
+      // for tests of throwing (tests/carry): see docs/carry-system/SPEZIFIKATION.md, section 6
+      debugReset: function(){
+        cancelCharge(); sounds = null; scrub = null; winWipe = null; if (pc) closePC();
+        var cc = carried(); if (cc && HOME[cc.kind] && cc.kind !== 'bag') act('putHome');
+        if (ghost){ root.remove(ghost.obj); ghost = null; } state.furniture = state.furniture.filter(function(f){ return f.placed; }); furnWas = null;
+        var bg0 = state.items[state.tools.bag]; if (bg0){ if (state.carry === bg0.id) state.carry = null; if (falling[bg0.id]){ phys.world.removeBody(falling[bg0.id].body); delete falling[bg0.id]; } bg0.at = 'home'; bg0.load = 0; delete bg0.x; delete bg0.y; delete bg0.z; if (objs[bg0.id]) objs[bg0.id].placed = false; }
+        if (movingTable) putTable(true); if (movingChair) putChair(true); if (movingProp) cancelMoving(); if (heldProp) dropProp();
+        Object.keys(propFalling).forEach(function(k){ var f = propFalling[k]; phys.world.removeBody(f.body); delete propFalling[k]; putProp(f.m, f.m.holder.position.clone(), f.m.holder.quaternion.clone()); });
+        var KILL = ['potato', 'carrot', 'onion', 'sausage', 'bowl', 'dirty', 'stew', 'parcel', 'paint', 'boards', 'tiles'];
+        Object.keys(state.items).forEach(function(id){
+          var o = state.items[id]; if (KILL.indexOf(o.kind) < 0 || ['hand', 'falling', 'surface'].indexOf(o.at) < 0) return;
+          if (falling[id]){ phys.world.removeBody(falling[id].body); delete falling[id]; }
+          if (objs[id]){ if (objs[id].obj.parent) objs[id].obj.parent.remove(objs[id].obj); delete objs[id]; }
+          dropItem(o);
+        });
+        if (phys){ syncResting(); syncFigures(false); }
+        state.bowls = RULES.bowls + (state.owned.bowls ? SHOP_EFFECT.bowls : 0);
+        lastThrow = -1e9; lastHit = null; play.setCarry(null); shown.carry = null; note.t = 0;
+        return true;
+      },
+      debugGive: function(kind){
+        var c = carried(); if (c) dropItem(c);
+        var it = newItem(kind);
+        if (kind === 'parcel'){ it.goods = {}; GOODS.forEach(function(k){ it.goods[k] = 0; }); }
+        if (kind === 'paint'){ it.color = 'sage'; it.left = PAINT_COVERS; }
+        if (kind === 'boards'){ it.floor = 'planks'; it.left = FLOOR_COVERS; }
+        if (kind === 'stew'){ it.dish = 'stew'; it.q = 0.8; }
+        return it.id;
+      },
+      debugGiveCut: function(kind){
+        var id = this.debugGive(kind), it = state.items[id], p = CUTS[kind], a = [], b = [];
+        for (var i = 0; i < p.a; i++) a.push(0); for (var j = 0; j < p.b; j++) b.push(0);
+        it.cut = { a: a, b: b, done: true, q: 0.8 }; return id;
+      },
+      debugCarry: function(){ var it = carried(); return it ? { kind: it.kind, throwable: canThrow(it) } : null; },
+      debugThrow: function(c){ return throwNow(c); },
+      debugFlying: function(){ return Object.keys(falling).map(function(id){ var b = falling[id].body; return { id: +id, v: [b.velocity.x, b.velocity.y, b.velocity.z], p: [b.position.x, b.position.y, b.position.z] }; }); },
+      debugPreview: function(c){ return preview(c); },
+      debugCharge: function(on){ if (on) return startCharge(); var c = chargeNow(); cancelCharge(); return c; },
+      debugSounds: function(on){ if (on){ sounds = []; return true; } var s = sounds || []; sounds = null; return s; },
+      debugHitGuest: function(){   // a guest waits at a table; something is thrown at him from 2 m (see section 6)
+        state.open = true; if (state.day.phase !== 'open' && act('open') === false) state.day.phase = 'open';
+        var g = null;
+        for (var i = 0; i < 2400 && !g; i++){ state.nextGuest = 0; update(1 / 60); g = state.guests.filter(function(x){ return views[x.id] && views[x.id].info.group; })[0] || null; }
+        if (!g || !this.debugOrder(g.id)) return null;
+        update(1 / 60);
+        var gp = views[g.id].info.group.getWorldPosition(V()), tl = (ctx.tables ? ctx.tables.list() : []).map(function(t){ return { x: t.x, z: t.z, d: Math.hypot(t.x - gp.x, t.z - gp.z) }; }).sort(function(a, b){ return a.d - b.d; })[0];
+        var ax = tl ? gp.x - tl.x : 1, az = tl ? gp.z - tl.z : 0, al = Math.hypot(ax, az) || 1; ax /= al; az /= al;   // (from behind him, over his chair's back)
+        this.debugGive('potato'); update(1 / 60); update(1 / 60);
+        var v = objs[carried().id], me = ctx.getChef(), was = me.position.clone();
+        me.position.set(gp.x + ax * 2.4, 0, gp.z + az * 2.4);   // (he stands there; it is held in front of him)
+        v.obj.position.set(gp.x + ax * 2, 1.6, gp.z + az * 2); v.obj.updateMatrixWorld(true);
+        var dl = Math.hypot(2, 0.15), d = [-ax * 2 / dl, -0.15 / dl, -az * 2 / dl];   // (at his head, a little down)
+        lastThrow = -1e9; lastHit = null;
+        if (!act('throw', { dir: d, charge: 1 })) return { err: 'throw refused', carry: carried() && carried().kind };
+        letFall(carried(), throwVel(d, 1));
+        for (var k = 0; k < 600 && Object.keys(falling).length; k++) update(1 / 60);
+        me.position.copy(was);
+        return lastHit ? { before: lastHit.before, after: lastHit.after, landed: !Object.keys(falling).length } : { before: null, after: null, landed: !Object.keys(falling).length };
+      },
+      debugFigs: function(){ return Object.keys(figures).map(function(k){ return [k, figures[k].position.x, figures[k].position.z]; }); },
+      // for tests of restoring (tests/restore)
+      debugRestore: function(){ var w = {}; WIN.list.forEach(function(x){ w[x.id] = +windowDirt(x.id).toFixed(3); }); var bg = state.items[state.tools.bag];
+        return { restored: state.restored, grime: state.grime.length, wallGrime: state.grime.filter(function(g){ return !!g.wall; }).length, floorGrime: state.grime.filter(function(g){ return !g.wall; }).length,
+                 trash: state.trash.length, windows: w, bag: bg && { at: bg.at, load: bg.load }, scrub: !!scrub, winWipe: !!winWipe, dirt: +restoreDirt().toFixed(3) }; },
+      debugGrime: function(id){ var o = null; state.grime.forEach(function(g){ if (g.id === id) o = g; }); return o; },
+      debugGrimeAtAim: function(){ var pw = lookedAt('wall'); if (!pw) return null; var p = wallPoint(pw, hit.c, hit.y), g = { id: state.nextId++, wall: pw.id, x: p.x, y: p.y, z: p.z, size: 0.6, rot: 0, kind: 1, left: 1 }; state.grime.push(g); return g.id; },
+      debugTrashAtAim: function(){ aimRay(); if (AIM.dir.y > -0.05) return null; var t0 = (0.05 - AIM.from.y) / AIM.dir.y, t = { id: state.nextId++, type: 1, x: AIM.from.x + AIM.dir.x * t0, z: AIM.from.z + AIM.dir.z * t0, rot: 0 }; state.trash.push(t); return t.id; },
+      debugTakeTool: function(kind){ var c = carried(); if (c && !HOME[c.kind]) dropItem(c); else if (c) act('putHome'); var o = state.items[state.tools[kind]]; if (o.at !== 'hand') act('pickUp', o.id); return !!carried() && carried().kind === kind; },
+      debugFocus: function(key){ var f = play.focusNow ? play.focusNow()[key] : null; return f ? f.label : null; },
+      debugUse: function(key){ var f = play.focusNow ? play.focusNow()[key] : null; if (!f || !f.use) return false; f.use(); return true; },
+      debugBagLoad: function(n){ var b = state.items[state.tools.bag]; b.load = n; return true; },
+      debugWipeSweep: function(id){ var nx = RS.windowCells[0], ny = RS.windowCells[1], w = WIN.list.filter(function(x){ return x.id === id; })[0]; if (!w) return false;
+        winWipe = { id: id }; for (var i = 0; i < nx; i++) for (var j = 0; j < ny; j++){ act('wipeWindow', { id: id, cells: cellsAt({ w: w, u: (i + 0.5) / nx, v: (j + 0.5) / ny }) }); if (windowDirt(id) === 0) break; }
+        if (windowDirt(id) === 0){ winWipe = null; dingSound(0.4); heard('clean'); } return windowDirt(id); },
+      debugClean: function(){ var W = RULES.review, st = play.getStains ? play.getStains().length : 0; return +clamp(1 - W.dirt * (st + restoreDirt()) - W.dishes * dirtyOnTables() - W.spills * state.spills.length).toFixed(3); },
+      debugClearMess: function(){ state.grime = []; state.trash = []; WIN.list.forEach(function(w){ state.windows[w.id] = dirtyCells(0); }); if (play.setStains) play.setStains([]); return true; },
+      debugTablet: function(){ return { open: !!pc, tablet: !!(pc && pc.tablet), page: pc && pc.page, hud: !tabEl.classList.contains('off'), hudText: tabEl.textContent }; },
+      debugTabletDo: function(cmd){ if (!pc) return null; pcDo(cmd); return pc && pc.said; },
+      debugGhost: function(){ return !!ghost; },
+      debugPanel: function(id){ var p = ctx.surfaces.panels.filter(function(x){ return x.id === id; })[0]; return p ? { decor: state.decor.walls[id] || null, visible: p.mesh.visible, map: !!p.mesh.material.map, color: p.mesh.material.color.getHexString(), area: p.area } : null; },
+      debugSquare: function(id){ var q = ctx.surfaces.squares.filter(function(x){ return x.id === id; })[0]; return q ? { decor: state.decor.floor[id] || null, visible: q.mesh.visible, map: !!q.mesh.material.map, area: q.area } : null; },
+      debugAimSquare: function(){ var q = lookedAt('floor'); return q ? q.id : null; },
+      debugZoneAround: function(r){ var pw = lookedAt('wall'); if (!pw) return false; zonePick = lineOf(pw); zonePick.c = hit.c - r; zonePick.y = hit.y + r; setZone(pw, hit.c + r, hit.y - r); return !!zone; },
+      debugZoneSecond: function(dc, dy){ if (!zonePick) return false; var pw = lookedAt('wall'); if (!pw) return false; setZone(pw, zonePick.c + dc, zonePick.y + dy); return zone ? { c0: zone.c0, c1: zone.c1, y0: zone.y0, y1: zone.y1 } : false; },
+      debugPart: function(id){ var pt = state.decor.part[id]; if (!pt) return null; var p = surfaceOf('panels', id), g = paintGrid(p), on = 0, outside = 0;
+        for (var i = 0; i < g.cols; i++) for (var j = 0; j < g.rows; j++){ if (pt.cells[i * g.rows + j] !== '1') continue; on++; var cx = p.a + (i + 0.5) * g.cw, cy = (p.y0 || 0) + (j + 0.5) * g.rh; if (!zone || cx < zone.c0 - 0.11 || cx > zone.c1 + 0.11 || cy < zone.y0 - 0.13 || cy > zone.y1 + 0.13) outside++; }
+        return { color: pt.color, on: on, outside: outside, n: g.n }; },
+      debugPaintAll: function(id){ var p = surfaceOf('panels', id), g = paintGrid(p), cells = []; for (var i = 0; i < g.n; i++) cells.push(i); var it = carried(); if (it) it.load = 9; return act('paintCells', { id: id, cells: cells }); },
+      debugRollerBig: function(){ return bigRoller; },
+      debugAimPanel: function(){ var pw = lookedAt('wall'); return pw ? pw.id : null; },
+      debugRoller: function(color){ var r = state.items[state.tools.roller]; r.color = color; r.load = 1; return true; },
+      debugNextDay: function(){ state.day.phase = 'done'; return act('nextDay'); },
+      debugOldSave: function(){ var d = JSON.parse(snapshot()); var s = d.state; delete s.restored; delete s.grime; delete s.trash; delete s.windows; var bid = s.tools.bag; delete s.items[bid]; delete s.tools.bag;
+        var r = readSave(JSON.stringify(d)); if (!r) return null; var bg = r.state.items[r.state.tools.bag];
+        return { restored: r.state.restored, grime: r.state.grime.length, trash: r.state.trash.length, windows: Object.keys(r.state.windows).map(function(k){ return r.state.windows[k].indexOf('1') < 0; }), bag: !!bg && bg.kind === 'bag' && bg.load === 0 }; },
+      debugSaveLoad: function(){ var d = readSave(snapshot()); if (!d) return false; applySave(d); return true; },
       debugAct: act, debugPot: function(){ return state.pot; }, debugPots: function(){ return state.pots.map(function(p){ return p.phase + ' ' + p.dish + ' x' + p.portions + ' has ' + FOOD.map(function(k){ return p.has[k]; }).join('') + ' heat ' + p.heat + ' ' + Math.round(p.temp); }).join(' / ') + ' at ' + state.potAt; }, debugCookRules: COOK,
       debugTools: function(){ return { ids: state.tools, jug: MODELS.broth.tool, home: place.home, left: state.items[state.tools.broth].left }; },
       debugCut: { start: startCutting, stop: stopCutting, limits: function(){ var o = state.items[state.board]; return o && cutAxis(o) ? cutLimits(o, cutAxis(o)) : null; },
