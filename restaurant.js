@@ -58,7 +58,7 @@
                trashStart: 10, trashChance: 0.3, trashMax: 25, bagHolds: 6,
                bin: { x: 11.25, z: -15.3, r: 0.26, h: 0.78 }, bagHome: { x: 10.75, z: -14.75 },
                windowCells: [16, 10], windowDone: 0.97, windowStart: 0.7, windowDaily: 0.25, wipeR: 0.14,
-               reach: 2.4, tileTime: 3, tileCovers: 10,   // (tileTime: seconds of holding for a whole panel, row by row)
+               reach: 2.4, tileTime: 3, tileCovers: 10, layRow: 0.55,   // (layRow: seconds of holding for each row of boards or floor tiles)   // (tileTime: seconds of holding for a whole panel, row by row)
                dirt: { grime: 0.5, trash: 0.5, window: 1 } },   // (how much each takes off "clean", like a floor stain = 1)
     // throwing what is held with the mouse button (docs/carry-system/SPEZIFIKATION.md)
     carry: { throwKinds: ['potato', 'carrot', 'onion', 'sausage', 'bowl', 'dirty'],   // (whole or cut)
@@ -1715,7 +1715,7 @@
       knifeHold = holdOf('knife', knifePose, { lean: 0.34 });
       toolHold = { knife: knifeHold, broth: holdOf('broth', jugPose, { upright: true }), spice: holdOf('spice', spicePose, { upright: true }), ladle: holdOf('ladle', ladlePose),
                    roller: MODELS.roller.tool && holdOf('roller', rollerPose, { grip2: MODELS.roller.tool && MODELS.roller.tool.grip2, pole: true, lean: 0.12 }),
-                   mallet: MODELS.mallet.tool && holdOf('mallet', malletPose, { lean: 0.3, kneel: function(){ return !!laying; } }),
+                   mallet: MODELS.mallet.tool && holdOf('mallet', malletPose, { lean: 0.3 }),
                    rag: MODELS.rag.tool && holdOf('rag', ragPose, { lean: 0.3 }) };
       // the pantry corner: three crates side by side at the kitchen's back wall, between
       // the door to the back rooms and the side counter, right beside the range
@@ -2467,7 +2467,7 @@
     }
     // the mouse while rolling or knocking (see mouse())
     function toolMouse(dx, dy){
-      if (rolling) return false;   // (House Flipper 2: the view leads the roller over the marked area)
+      if (rolling || laying) return false;   // (House Flipper 1: holding the button is enough)
       if (laying){
         var L = laying;
         L.x = clamp(L.x + dx * 0.0016, 0.15, 0.85);
@@ -2546,16 +2546,8 @@
         }
       }
       if (laying){
-        var spotNow = chefSpot(laying), away = Math.hypot(me.x - spotNow.x, me.z - spotNow.z);
-        laying.best = Math.min(laying.best === undefined ? away : laying.best, away);
-        if (!it || it.kind !== 'mallet' || !state.items[laying.pack] || away > laying.best + 0.4) stopLaying();   // (he walked off: further from his spot than he has been)
-        else {
-          if (laying.cool > 0){ laying.cool -= dt; laying.h = clamp(laying.h + dt * 2.2 * (laying.cool > 0 ? 0.6 : 0)); if (laying.h >= 0.7) laying.armed = true; }
-          if (laying.fresh >= 0) laying.fresh += dt;
-          // he shuffles along on his knees, staying just behind the row he is laying
-          var want = chefSpot(laying), gx = want.x - me.x, gz = want.z - me.z, gd = Math.hypot(gx, gz), step = Math.min(gd, 0.4 * dt);
-          if (gd > 0.02 && ctx.nudgeChef && ctx.nudgeChef(me.x + gx / gd * step, me.z + gz / gd * step)) laying.from.set(me.x, 0, me.z);   // (from: where he was put, see the check above)
-        }
+        if (!it || it.kind !== 'mallet' || !state.items[laying.pack] || Math.hypot(me.x - laying.from.x, me.z - laying.from.z) > 0.35) stopLaying();   // (he walked off)
+        else if ((laying.t = (laying.t || 0) + dt) >= RULES.restore.layRow){ laying.t = 0; handSwing = 0.3; knock(); }   // (a row each time, the mallet in hand knocks)
       }
     }
     // a bowl of soup: the stew bowl with a smooth top in the soup's colour (the stew shows its own)
@@ -2835,7 +2827,7 @@
           var have = state.decor.floor[sq.id] || 'tiles', pack = nearest('boards', me3.position, function(o){ return o.left > 0 && o.floor !== have; }, 3.2);
           var dSq = Math.hypot(Math.max(sq.x0 - me3.position.x, 0, me3.position.x - sq.x1), Math.max(sq.z0 - me3.position.z, 0, me3.position.z - sq.z1));   // (from the square's edge)
           var ll = !pack ? (nearest('boards', me3.position, null, 3.2) ? 'This square has that floor already' : 'Put a pack of flooring down beside you') : dSq > 1.9 ? 'Go closer to the square' : null;
-          add(ll ? { pos: me3.position, reach: 9, key: 'LMB', bias: 4, label: ll } : { pos: me3.position, reach: 9, key: 'LMB', bias: -1, label: 'Lay ' + lookItem('floor', pack.floor).name.toLowerCase() + ' here', use: function(){ startLaying(sq, pack); } });
+          add(ll ? { pos: me3.position, reach: 9, key: 'LMB', bias: 4, label: ll } : { pos: me3.position, reach: 9, key: 'LMB', bias: -1, label: 'Hold: lay ' + lookItem('floor', pack.floor).name.toLowerCase() + ' here', use: function(){ startLaying(sq, pack); } });
         }
       }
       // furniture that stands somewhere: it can be moved
@@ -3621,6 +3613,7 @@
       hpLog('letGo', 'hold', hold, 'pc', !!pc, 'carried', it0 && it0.kind, 'heldProp', heldProp && heldProp.key, 'movingProp', movingProp && movingProp.key + ' ok ' + movingProp.ok,
             'table', movingTable && movingTable.ok, 'chair', movingChair && movingChair.ok, 'F', (play.focusNow && play.focusNow().F || {}).label);
       if (rolling){ stopRolling(); return; }   // (the roller comes off the wall)
+      if (laying){ stopLaying(); return; }     // (let go before the last row: the rows come up again)
       if (scrub || winWipe){ scrub = null; winWipe = null; return; }   // (the cloth comes away from the grime / the window)
       if (tiling){ stopTiling(); return; }   // (let go before the top: the rows come off again)
       if (charge) cancelCharge();   // (let go while charging a throw: it is put down or dropped as always)
@@ -3856,7 +3849,7 @@
     }
     function handToolShow(dt){
       var it = carried(), kind = it && HAND_TOOL[it.kind] ? it.kind : null, src = kind && objs[it.id] && objs[it.id].obj;
-      var away = dipping || laying || wiping || hold || pc || (ctx.seat && ctx.seat.active());
+      var away = dipping || wiping || hold || pc || (ctx.seat && ctx.seat.active());
       var key = src ? it.id + '/' + src.uuid : null;
       if (handTool && handTool.key !== key){ handAt.remove(handTool.g); handTool = null; if (play.hideCarry) play.hideCarry(false); }   // (the real one shown again)
       if (!src) return;
@@ -3884,6 +3877,7 @@
         x -= 0.17; y += 0.16 + st * 0.11; z -= 0.12;
         handTool.pivot.rotation.x = HAND_TOOL.roller.rot[0] - 0.35 + st * 0.12;
       } else if (kind === 'roller') handTool.pivot.rotation.x = HAND_TOOL.roller.rot[0];
+      if (kind === 'mallet'){ var k = handSwing > 0 ? Math.sin(handSwing / 0.3 * Math.PI) : 0; handTool.pivot.rotation.z = HAND_TOOL.mallet.rot[2] + k * 0.7; y -= k * 0.05; }   // (a knock)
       if (kind === 'bag' && handSwing > 0){ var s = Math.sin(handSwing / 0.35 * Math.PI); y += s * 0.06; x -= s * 0.04; }   // (the trash goes in)
       handTool.g.position.set(x, y, z);
       camera.updateMatrixWorld(); src.position.copy(camera.localToWorld(handPos.set(0, -0.62, -0.45)));   // (the real one, hidden, in front of his chest: where a throw starts, as before)
@@ -3901,14 +3895,24 @@
         var pw2 = lookedAt('wall'), pack = pw2 && nearest('tiles', ctx.getChef().position, function(o){ return o.left > 0; }, 3.2);
         if (pw2 && pack && state.decor.walls[pw2.id] !== 'tile:' + pack.tile && fromWall(pw2) < ROLL.far + 0.3){ p = pw2; hex = lookItem('tile', pack.tile) && lookItem('tile', pack.tile).swatch; }
       }
-      var key = p && hex ? p.id + hex : null;
+      var sq = null;
+      if (laying) sq = laying.q;
+      else if (!p && !hold && !pc && it && it.kind === 'mallet'){
+        var s2 = lookedAt('floor', 3.2), me4 = ctx.getChef().position;
+        if (s2 && nearest('boards', me4, function(o){ return o.left > 0 && o.floor !== (state.decor.floor[s2.id] || 'tiles'); }, 3.2)) sq = s2;
+      }
+      if (sq){ p = null; hex = 'floor'; }
+      var key = sq ? 'sq' + sq.id : p && hex ? p.id + hex : null;
       if (target && target.key === key){ target.mesh.material.opacity = 0.55 + Math.sin(clock * 4) * 0.15; return; }
       if (target){ root.remove(target.mesh); target.mesh.geometry.dispose(); target.mesh.material.dispose(); target = null; }
       if (!key) return;
-      // a thin light frame around the wall piece (four strips, 3 cm wide)
-      var n = wallNormal(p), y0 = (p.y0 || 0) + 0.01, y1 = ctx.wallHeight - 0.01, w = 0.03, pos = [];
-      [[p.a, p.b, y0, y0 + w], [p.a, p.b, y1 - w, y1], [p.a, p.a + w, y0, y1], [p.b - w, p.b, y0, y1]].forEach(function(s){
-        var q = [[s[0], s[2]], [s[1], s[2]], [s[1], s[3]], [s[0], s[3]]].map(function(v){ return wallPoint(p, v[0], v[1]).addScaledVector(n, 0.02); });
+      // a thin light frame around the wall piece or the square of floor (four strips, 3 cm wide)
+      var w = 0.03, pos = [], strips, at;
+      if (sq){ strips = [[sq.x0, sq.x1, sq.z0, sq.z0 + w], [sq.x0, sq.x1, sq.z1 - w, sq.z1], [sq.x0, sq.x0 + w, sq.z0, sq.z1], [sq.x1 - w, sq.x1, sq.z0, sq.z1]]; at = function(a, b){ return V(a, 0.025, b); }; }
+      else { var n = wallNormal(p), y0 = (p.y0 || 0) + 0.01, y1 = ctx.wallHeight - 0.01;
+        strips = [[p.a, p.b, y0, y0 + w], [p.a, p.b, y1 - w, y1], [p.a, p.a + w, y0, y1], [p.b - w, p.b, y0, y1]]; at = function(a, b){ return wallPoint(p, a, b).addScaledVector(n, 0.02); }; }
+      strips.forEach(function(s){
+        var q = [[s[0], s[2]], [s[1], s[2]], [s[1], s[3]], [s[0], s[3]]].map(function(v){ return at(v[0], v[1]); });
         [q[0], q[1], q[2], q[0], q[2], q[3]].forEach(function(v){ pos.push(v.x, v.y, v.z); });
       });
       var geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
@@ -4003,7 +4007,7 @@
       if (!!state.owned.bigroom !== !!shown.bigroom && ctx.openExtension){ shown.bigroom = !!state.owned.bigroom; ctx.openExtension(shown.bigroom); }
       // while a tool is led the view goes to where it works
       var work = cutting ? { yaw: cutting.look, at: place.board.pos } : pouring ? { yaw: pouring.look, at: place.pot.pos } : stirring ? { yaw: stirring.look, at: place.pot.pos } : wiping ? { yaw: wiping.look, at: wiping.at } : null;
-      var job = laying ? rowSpot(laying) : dipping && state.items[dipping.bucket] ? whereOf(state.items[dipping.bucket]) : null;
+      var job = dipping && state.items[dipping.bucket] ? whereOf(state.items[dipping.bucket]) : null;
       if (job){   // painting / laying / dipping: he looks at where the roller / mallet is
         var cam2 = camera.position, dxj = job.x - cam2.x, dzj = job.z - cam2.z, yawJ = Math.atan2(dxj, dzj) + Math.PI, L2 = ctx.look.get();
         var pitchJ = clamp(Math.atan2(job.y - cam2.y, Math.max(0.15, Math.hypot(dxj, dzj))), -1.25, 1.1), e2 = 1 - Math.exp(-6 * dt);
