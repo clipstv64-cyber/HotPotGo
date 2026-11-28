@@ -858,7 +858,8 @@
       kMats = {
         tile: new THREE.MeshStandardMaterial({ map: tex('wall'), roughness: 0.4, metalness: 0, color: new THREE.Color().setScalar(0.78) }),
         floor: new THREE.MeshStandardMaterial({ map: tex('floor'), roughness: 0.55, metalness: 0, color: new THREE.Color().setScalar(0.9) }),
-        wood: new THREE.MeshStandardMaterial({ map: tex('wood'), roughness: 0.85, metalness: 0, color: new THREE.Color().setScalar(0.8) })
+        wood: new THREE.MeshStandardMaterial({ map: tex('wood'), roughness: 0.85, metalness: 0, color: new THREE.Color().setScalar(0.8) }),
+        plaster: new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0, color: new THREE.Color(0xe6dfd0).convertSRGBToLinear() })   // (above the tiles)
       };
       return kMats;
     }
@@ -871,7 +872,7 @@
     // one stretch of kitchen wall: tiles at the bottom, dark planks at the top
     function kWallStrip(len, y0, y1, a, place){
       var M = kitchenMats();
-      [[y0, Math.min(y1, KTILE_TOP), M.tile, 1.2], [Math.max(y0, KTILE_TOP), y1, M.wood, 2.0]].forEach(function(r){
+      [[y0, Math.min(y1, KTILE_TOP), M.tile, 1.2], [Math.max(y0, KTILE_TOP), y1, M.plaster, 2.0]].forEach(function(r){
         if (r[1] - r[0] < 0.001) return;
         place(kPlane(len, r[1] - r[0], r[2], r[3], a, r[0]), (r[0] + r[1]) / 2);
       });
@@ -880,8 +881,7 @@
       var M = kitchenMats(), len = 10 - KX0, cx = (KX0 + 10) / 2, o = 0.004, deep = KZ1 + 10, cz = (KZ1 - 10) / 2;
       var fl = kPlane(len, deep, M.floor, 1.6, KX0, -10);
       fl.rotation.x = -Math.PI / 2; fl.position.set(cx, o, cz);
-      var ce = kPlane(len, deep, M.wood, 2.0, KX0, -10);
-      ce.rotation.x = Math.PI / 2; ce.position.set(cx, WALL_HEIGHT - o, cz);
+      // (no ceiling of its own: the dining room's ceiling reaches over the kitchen too)
       kWallStrip(deep, 0, WALL_HEIGHT, -10, function(m, cy){ m.position.set(10 - o, cy, cz); m.rotation.y = -Math.PI / 2; });
       // back wall of the kitchen with the doorway to the back rooms
       (function(){
@@ -904,14 +904,7 @@
           part(pc[0], d0, 0, WALL_HEIGHT); part(d1, pc[1], 0, WALL_HEIGHT); part(d0, d1, D.h, WALL_HEIGHT);
         } else part(pc[0], pc[1], 0, WALL_HEIGHT);
       });
-      // ceiling beams across the kitchen and one long beam the lanterns hang from
-      function beam(sx, sy, sz, x, y, z, along){
-        var g = new THREE.BoxGeometry(sx, sy, sz), uv = g.attributes.uv;
-        for (var i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * along / 2, uv.getY(i) * 0.2);
-        var m = new THREE.Mesh(g, M.wood); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
-      }
-      [-8, -4, 0, 4].forEach(function(z){ beam(len, 0.32, 0.28, cx, WALL_HEIGHT - 0.16, z, len); });
-      beam(0.34, 0.32, deep, 7.0, WALL_HEIGHT - 0.32 - 0.16, cz, deep);
+      // (no beams)
     }
     // the dishwasher (bought in the shop): in the corner at the back wall, its front to the kitchen;
     // kitchen.washerAt: where the chef stands to fill it (moves with it)
@@ -945,7 +938,7 @@
         P('sidecounter', { h: 1.75 }), P('range', { h: 1.2 }), P('hood', { w: 1.98 }), P('cooler', { h: 2.67 }),
         P('shelfjars', { h: 2.53 }), P('sink', { h: 1.53 }), null, null,   // (no vegetable shelf, no shelf over the sink: only what cooking needs)
         null, P('island', { h: 1.2 }), P('block', { w: 0.62 }), null,      // (no pot rail, no condiments)
-        null, P('lantern', { h: 0.85 })                                     // (no stock pot)
+        null, null                                     // (no stock pot)
       ]).then(function(A){
         var sc = A[0], rg = A[1], hd = A[2], fr = A[3], sj = A[4], sk = A[5], sv = A[6], ws = A[7],
             pr = A[8], il = A[9], bl = A[10], cd = A[11], sp = A[12], ln = A[13];
@@ -995,18 +988,15 @@
             kitchen.board = { obj: bl.h, pos: new THREE.Vector3(ix, il.s.y, bz) }; }   // the chopping block: the cutting station (restaurant.js)
           kitchen.ragAt = new THREE.Vector3(ix - 0.1, il.s.y, iz + il.s.x * 0.3);   // (the cleaning cloth's place: at the table's other end from the block)
         }
-        // paper lanterns hanging from the long beam, each with its own warm light
-        if (ln){
-          ln.h.traverse(function(o){
-            if (o.isMesh && !o.userData.shadowProxy){ o.material.emissive = new THREE.Color(0xffb070); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.9; }
-          });
-          [-6.6, -3.0, 0.8, 4.2].forEach(function(lz, i){
-            var l = i === 0 ? ln.h : ln.h.clone();
-            l.position.set(7.0, KBEAM_Y - ln.s.y, lz); scene.add(l);
-            var pl = new THREE.PointLight(0xffb066, 1.1, 7, 2);
-            pl.position.set(7.0, KBEAM_Y - ln.s.y * 0.55, lz); scene.add(pl);
-          });
-        }
+        // simple round lights in the ceiling, each with its warm light (where the paper lanterns hung)
+        var lampGeo = new THREE.CylinderGeometry(0.26, 0.3, 0.07, 28), lampMat = new THREE.MeshStandardMaterial({ color: 0xfff4e0, emissive: new THREE.Color(0xffe2b0), emissiveIntensity: 1.1, roughness: 0.4 });
+        var rimMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x8a8f96).convertSRGBToLinear(), roughness: 0.35, metalness: 0.6 }), rimGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.03, 28);
+        [-6.6, -3.0, 0.8, 4.2].forEach(function(lz){
+          var rim = new THREE.Mesh(rimGeo, rimMat); rim.position.set(7.0, WALL_HEIGHT - 0.015, lz); scene.add(rim);
+          var lamp = new THREE.Mesh(lampGeo, lampMat); lamp.position.set(7.0, WALL_HEIGHT - 0.05, lz); scene.add(lamp);
+          var pl = new THREE.PointLight(0xffb066, 1.1, 7, 2);
+          pl.position.set(7.0, WALL_HEIGHT - 0.6, lz); scene.add(pl);
+        });
         window.__KITCHEN8 = true;   // everything placed (used by the test renders)
       });
     }
