@@ -26,7 +26,7 @@
     <div class="ticket">
       <p class="ticket-head">A chef in a slightly odd restaurant.</p>
       <p>Cook every stew by hand, serve the strangest guests in town and keep the place running, one day at a time.</p>
-      <p class="ticket-foot">Coming to PC. Release date to be announced.</p>
+      <p class="ticket-foot">Coming to PC. Release date to be announced. <a href="#waitlist">Join the waitlist</a></p>
     </div>
   </header>
 
@@ -115,6 +115,23 @@
           </dl>
           <p class="receipt-end">Thank you, come again.</p>
         </div>
+
+        <form class="reserve" id="waitlist" name="waitlist" method="POST" action="/thanks.html" data-netlify="true" netlify-honeypot="company" aria-labelledby="reserve-title">
+          <h2 id="reserve-title">Reserve a table</h2>
+          <p class="reserve-intro">Leave your email and we will write to you once, when Hot Pot Go comes out.</p>
+          <input type="hidden" name="form-name" value="waitlist">
+          <p class="trap" aria-hidden="true"><label>Leave this empty <input name="company" tabindex="-1" autocomplete="off"></label></p>
+          <label class="field">
+            <span>Your email</span>
+            <input type="email" name="email" required autocomplete="email" inputmode="email" placeholder="you@example.com">
+          </label>
+          <label class="consent">
+            <input type="checkbox" name="consent" value="yes" required>
+            <span>Yes, email me when Hot Pot Go comes out. I can unsubscribe at any time by replying to that email. Details on the <a href="privacy.html">privacy page</a>.</span>
+          </label>
+          <button type="submit">Reserve my table</button>
+          <p class="reserve-status" role="status" aria-live="polite"></p>
+        </form>
       </div>
     </section>
 

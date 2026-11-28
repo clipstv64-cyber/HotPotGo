@@ -284,8 +284,61 @@ h2 { font-size: clamp(2.3rem, 5.4vw, 4.1rem); }
   padding: clamp(70px, 9vw, 110px) 0;
   border-top: 14px solid var(--enamel);
 }
-.till-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 50px; align-items: center; justify-items: center; }
-.register { width: min(360px, 100%); filter: drop-shadow(0 18px 14px rgba(40, 20, 5, 0.35)); }
+.till-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr); gap: 40px; align-items: center; justify-items: center; }
+.register { width: min(320px, 100%); filter: drop-shadow(0 18px 14px rgba(40, 20, 5, 0.35)); }
+
+/* The waitlist: a "reserved" card from the dining room tables */
+.reserve {
+  width: min(400px, 100%);
+  padding: 0 28px 26px;
+  background: var(--paper);
+  border-top: 54px solid var(--enamel);
+  box-shadow: 0 1px 0 var(--paper-edge), 0 18px 26px -12px rgba(40, 20, 5, 0.5);
+  transform: rotate(1.2deg);
+  position: relative;
+}
+.reserve h2 {
+  font-size: clamp(1.9rem, 3.2vw, 2.4rem);
+  color: var(--paper);
+  margin: -46px 0 0;
+  line-height: 34px;
+  white-space: nowrap;
+}
+.reserve-intro { margin: 22px 0 18px; }
+.field { display: block; }
+.field span { display: block; font-weight: 600; margin-bottom: 4px; }
+.field input {
+  width: 100%;
+  padding: 10px 2px 6px;
+  font: inherit; font-size: 1.1rem; color: var(--ink);
+  background: transparent;
+  border: 0; border-bottom: 2px solid var(--ink-soft);
+  border-radius: 0;
+}
+.field input:focus { outline: none; border-bottom-color: var(--orange); box-shadow: 0 2px 0 var(--orange); }
+.field input::placeholder { color: rgba(43, 26, 16, 0.35); }
+.consent { display: flex; gap: 10px; align-items: flex-start; margin: 18px 0 20px; font-size: 0.92rem; line-height: 1.45; color: var(--ink-soft); }
+.consent input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--enamel); }
+.reserve button {
+  font: inherit; font-weight: 800; font-size: 1.1rem;
+  font-variation-settings: "opsz" 72, "SOFT" 100, "WONK" 1;
+  color: var(--paper);
+  background: var(--tomato);
+  border: 0; border-radius: 3px;
+  padding: 12px 22px 13px;
+  box-shadow: 0 3px 0 #6e2414;
+  cursor: pointer;
+}
+.reserve button:hover { background: #b84d34; }
+.reserve button:active { transform: translateY(2px); box-shadow: 0 1px 0 #6e2414; }
+.reserve button[disabled] { opacity: 0.6; cursor: wait; }
+.reserve-status { margin: 14px 0 0; min-height: 1.4em; font-weight: 600; }
+.reserve-status.ok { color: var(--enamel); }
+.reserve-status.bad { color: var(--tomato); }
+.reserve.done .field, .reserve.done .consent, .reserve.done button, .reserve.done .reserve-intro { display: none; }
+.reserve.done .reserve-status { font-size: 1.15rem; margin-top: 22px; }
+.trap { position: absolute; left: -9999px; }
+.ticket-foot a { font-style: normal; font-weight: 700; color: var(--tomato); white-space: nowrap; }
 .receipt {
   width: min(380px, 100%);
   padding: 30px 28px 34px;
@@ -352,8 +405,9 @@ h2 { font-size: clamp(2.3rem, 5.4vw, 4.1rem); }
   .counter { height: 78vw; max-height: 420px; }
   .notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .goods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .till-grid { grid-template-columns: 1fr; }
+  .till-grid { grid-template-columns: 1fr; gap: 50px; }
   .register { width: 240px; }
+  .reserve h2 { white-space: normal; }
 }
 @media (max-width: 760px) {
   .hero-full { display: none; }

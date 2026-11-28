@@ -41,3 +41,33 @@
     else if (e.key === 'ArrowRight') show(current + 1);
   });
 })();
+
+// The waitlist: sent to Netlify Forms without leaving the page (without JavaScript the form
+// still works and lands on thanks.html)
+(function () {
+  var form = document.getElementById('waitlist');
+  if (!form || !window.fetch) return;
+  var status = form.querySelector('.reserve-status');
+  var button = form.querySelector('button');
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    status.className = 'reserve-status';
+    status.textContent = '';
+    button.disabled = true;
+    fetch('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams(new FormData(form)).toString()
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      form.classList.add('done');
+      status.className = 'reserve-status ok';
+      status.textContent = 'Your table is reserved. We will email you when Hot Pot Go comes out.';
+    }).catch(function () {
+      button.disabled = false;
+      status.className = 'reserve-status bad';
+      status.textContent = 'That did not go through. Check your connection and press the button again.';
+    });
+  });
+})();
