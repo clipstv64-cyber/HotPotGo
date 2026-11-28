@@ -1121,7 +1121,9 @@
       '.hp-pc .chip.late i{background:#e0a23a}' +
       '.hp-pc .chip.till{font-size:15px}.hp-pc .chip.till i{width:14px;height:14px;background:radial-gradient(circle at 35% 30%,#ffe48a,#d79a1e);box-shadow:inset 0 0 0 1.5px rgba(120,70,0,.45)}' +
       '.hp-pc .page{flex:1;min-height:0;display:flex;gap:16px;padding:4px 22px 18px 20px}' +
-      '.hp-pc .col{display:flex;flex-direction:column;gap:11px;min-width:0}' +
+      '.hp-pc .col{display:flex;flex-direction:column;gap:11px;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:7px 6px 6px 2px;margin-top:-7px;scrollbar-width:thin;scrollbar-color:rgba(244,234,210,.55) transparent}' +
+      '.hp-pc .col>*{flex:none}' +   // (a long column scrolls; the cards keep their height)
+      '.hp-pc .col::-webkit-scrollbar{width:8px}.hp-pc .col::-webkit-scrollbar-thumb{background:rgba(244,234,210,.5);border-radius:4px}.hp-pc .col::-webkit-scrollbar-track{background:transparent}' +
       // a note: a slip of paper
       '.hp-pc .card{position:relative;background:#f4ead2;border-radius:2px;box-shadow:0 3px 9px rgba(0,0,0,.45);padding:11px 15px}' +
       // (pinned, like the recipe on the kitchen wall)
@@ -4633,6 +4635,8 @@
           line('Profit so far', signed(soFar), 'total ' + (soFar < 0 ? 'minus' : soFar > 0 ? 'plus' : '')) + line('In the till', signed(state.money), 'till') + '</div></div>' +
           '<div class="col" style="flex:1"><div class="card note"><h4>Earlier days</h4>' + days + '</div></div>';
       }
+      var scrolled = [].map.call(pcScreen.querySelectorAll('.col'), function(c){ return c.scrollTop; }), samePage = pc.scrollKey === pc.page + '/' + (pc.shopCat || '');   // (built again: each column stays where it was scrolled to)
+      pc.scrollKey = pc.page + '/' + (pc.shopCat || '');
       pcScreen.innerHTML =
         '<div class="side"><div class="logo"><i>' + ICON.pot + '</i><span>Hot Pot Go<small>' + (pc.tablet ? 'Tablet' : 'Back office') + '</small></span></div>' +
         '<button class="nav' + (pc.page === 'supplies' ? ' on' : '') + '" data-do="page:supplies">Supplies</button>' +
@@ -4644,6 +4648,7 @@
         '<div class="main"><div class="top"><h2>' + title + '<small>' + sub + '</small></h2><span class="grow"></span>' +
         '<span class="chip' + (day.phase === 'open' ? ' open' : day.phase === 'prep' ? '' : ' late') + '"><i></i><span class="when">' + when + '</span></span>' +
         '<span class="chip till"><i></i>' + signed(state.money) + '</span></div><div class="page">' + html + '</div></div>';
+      if (samePage) [].forEach.call(pcScreen.querySelectorAll('.col'), function(c, i){ if (scrolled[i]) c.scrollTop = scrolled[i]; });
     }
     // a button on the screen: 'plus:potato', 'minus:potato', 'buy', 'page:accounts', 'close'
     function pcDo(cmd){
