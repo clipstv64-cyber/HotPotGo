@@ -603,7 +603,7 @@
                                                                                     chairs: s.chairs.map(function(c){ var sp = chairSpots[c.k]; return { k: c.k, x: sp.x, z: sp.z, rot: sp.rot, obj: c.obj, boxes: c.boxes, size: sp.size, off: c.off, rot0: c.rot0, at: sp.table === s.info }; }), boxes: [s.box].concat(s.chairs.reduce(function(a, c){ return a.concat(c.boxes); }, [])) }; }); },
                     move: moveTableSet, moveChair: moveChair, preview: previewTable, unpreview: unpreviewTable, halfAlong: halfAlong, edgeAlong: edgeAlong,
                     places: function(ti, x, z, rot){ return tableSets[ti] ? tablePlaces(tableSets[ti], x, z, rot) : []; },
-                    usable: chairRoom,
+                    usable: chairRoom, count: function(kind){ return kind === 'table' ? tableSets.length : chairSpots.length; },
                     // every chair (wherever it stands now), and the table each is at (-1: none)
                     chairs: function(){ return chairSpots.map(function(sp, k){ var c = chairOf(k), ti = -1; tableSets.forEach(function(s, i){ if (s.info === sp.table) ti = i; }); return { k: k, x: sp.x, z: sp.z, rot: sp.rot, obj: c && c.obj, boxes: c && c.boxes, size: sp.size, table: ti }; }); } },
           showBought: function(key, on){ if (key === 'dishwasher') showWasher(on); else if (decor && decor.showBought) decor.showBought(key, on); },
@@ -615,6 +615,8 @@
           // the walls' panels and the floor's squares, painted / laid by the chef
           surfaces: surfaces, panelShown: function(p){ return panelShown(p); }, squareShown: function(q){ return squareShown(q); },
           wallHeight: WALL_HEIGHT,
+          // a table's or chair's look (1 junk .. 5 luxury), and a picture of a look for the tablet
+          furnLook: setFurnLook, furnPic: furnPic,
           // the kitchen's far end: the wall across it goes, the rest of the kitchen is there (or back again)
           openKitchenEnd: function(open){
             if (!kitchenEnd || !!open === kitchenOpen) return; kitchenOpen = !!open;
@@ -1118,8 +1120,94 @@
       });
     }
 
+    // ---- the tables' and chairs' looks: five steps from junk to luxury (restaurant.js: state.looks) ----
+    // Each step's model is fitted to the place of the first model (step 2): the same footprint, the table's top
+    // and the chair's seat at the same height, so the guests, the bowls and the boxes stay as they are.
+    var FURN_TIER_URL = { table: [null, 'models/d_table1.glb', null, 'models/d_table3.glb', 'models/d_table4.glb', 'models/d_table5.glb'],
+                          chair: [null, 'models/d_chair1.glb', null, 'models/d_chair3.glb', 'models/d_chair4.glb', 'models/d_chair5.glb'] };
+    var furnBase = {}, furnTpl = { table: [], chair: [] }, furnWant = { table: [], chair: [] }, furnPics = {};
+    // the seat's height: a ray straight down a little in front of the middle (the backrest is at -Z)
+    function seatHeight(obj, size){
+      obj.updateMatrixWorld(true);
+      var rc = new THREE.Raycaster(new THREE.Vector3(0, size.y * 2, size.z * 0.12), new THREE.Vector3(0, -1, 0)), best = 0;
+      rc.intersectObject(obj, true).forEach(function(h){ if (h.point.y < size.y * 0.75 && h.point.y > best) best = h.point.y; });
+      return best || size.y * CHAIR_SEAT;
+    }
+    function fitTier(kind, obj){
+      var B = furnBase[kind];
+      if (!B) return null;
+      obj.traverse(function(o){ if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; if (o.material.map) o.material.map.encoding = THREE.sRGBEncoding; } });
+      obj.updateMatrixWorld(true);
+      var box = new THREE.Box3().setFromObject(obj), s = new THREE.Vector3(), c = new THREE.Vector3(); box.getSize(s); box.getCenter(c);
+      var turn = 0;
+      if (kind === 'chair'){   // (turned so that its backrest, the high part, is at the back)
+        var sx = 0, sz = 0, v = new THREE.Vector3(), top = box.min.y + s.y * 0.7;
+        obj.traverse(function(o){ if (!o.isMesh) return; var p = o.geometry.attributes.position;
+          for (var i = 0; i < p.count; i += 3){ v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y > top){ sx += v.x - c.x; sz += v.z - c.z; } } });
+        turn = Math.abs(sx) > Math.abs(sz) ? (sx > 0 ? Math.PI / 2 : -Math.PI / 2) : (sz > 0 ? Math.PI : 0);
+      }
+      obj.position.set(-c.x, -box.min.y, -c.z);
+      var pivot = new THREE.Group(); pivot.add(obj); pivot.rotation.y = turn;
+      var outer = new THREE.Group(); outer.add(pivot); outer.updateMatrixWorld(true);
+      var b2 = new THREE.Box3().setFromObject(outer), s2 = new THREE.Vector3(); b2.getSize(s2);
+      if (kind === 'table'){ outer.scale.set(B.size.x / s2.x, B.size.y / s2.y, B.size.z / s2.z); return outer; }   // (the top covers the same place)
+      var k = Math.min(B.size.x / s2.x, B.size.z / s2.z);   // (a chair keeps its shape across; its seat as high as the first one's)
+      outer.scale.set(k, 1, k);
+      var ky = B.seat / seatHeight(outer, new THREE.Vector3(s2.x * k, s2.y, s2.z * k));
+      outer.scale.y = Math.min(ky, B.size.y * 1.35 / s2.y);
+      return outer;
+    }
+    // one table (kind 'table', i: its number) or chair (i: its chair number) shown in a step (1 .. 5)
+    function showFurnTier(kind, i, tier){
+      var tpl = tier === 2 ? furnBase[kind] && furnBase[kind].model : furnTpl[kind][tier];
+      var set = kind === 'table' ? tableSets[i] : chairOf(i), holder = set && set.obj;
+      if (!tpl || !holder || holder.userData.tier === tier) return;
+      var nw = tpl.clone(), old = holder.children[0];
+      holder.remove(old); holder.add(nw);
+      old.traverse(function(o){ if (o.isMesh && o.userData.ownMat) [].concat(o.material).forEach(function(m){ m.dispose(); }); });   // (copies made to tint it red)
+      delete holder.userData.hulls; delete holder.userData.roomOk;   // (the outlines and the tint belong to the old model: made again for the new one)
+      holder.children.splice(holder.children.indexOf(nw), 1); holder.children.unshift(nw);   // (the model stays its first child)
+      holder.userData.tier = tier;
+    }
+    function setFurnLook(kind, i, tier){
+      furnWant[kind][i] = tier;
+      if (tier === 2 || !FURN_TIER_URL[kind][tier]){ showFurnTier(kind, i, 2); return; }
+      var tp = furnTpl[kind][tier];
+      if (tp === 'loading') return;
+      if (tp){ showFurnTier(kind, i, tier); return; }
+      furnTpl[kind][tier] = 'loading';
+      loadGLB(furnLoader, FURN_TIER_URL[kind][tier], function(g){
+        furnTpl[kind][tier] = fitTier(kind, g.scene);
+        furnWant[kind].forEach(function(t, n){ if (t === tier) showFurnTier(kind, n, t); });
+      }, function(err){ furnTpl[kind][tier] = null; console.error('Could not load furniture:', err); });
+    }
+    // a picture of a step's model (made once, for the tablet)
+    function furnPic(kind, tier){
+      var key = kind + tier, tpl = tier === 2 ? furnBase[kind] && furnBase[kind].model : furnTpl[kind][tier];
+      if (furnPics[key]) return furnPics[key];
+      if (!tpl || tpl === 'loading' || !renderer) return '';
+      var px = 160, rt = new THREE.WebGLRenderTarget(px, px), sc = new THREE.Scene(), sz = furnBase[kind].size, r = Math.max(sz.x, sz.y, sz.z);
+      rt.texture.encoding = THREE.sRGBEncoding;
+      sc.add(new THREE.AmbientLight(0xffffff, 0.75)); var lamp = new THREE.DirectionalLight(0xffffff, 1.1); lamp.position.set(1.5, 3, 2); sc.add(lamp);
+      var thing = new THREE.Group(); thing.add(tpl.clone()); thing.rotation.y = kind === 'chair' ? 0.6 : 0.35; sc.add(thing);
+      var cam = new THREE.PerspectiveCamera(28, 1, 0.01, 30); cam.position.set(r * 1.5, sz.y / 2 + r * 1.2, r * 2.4); cam.lookAt(0, sz.y / 2, 0);
+      var oldTarget = renderer.getRenderTarget(), oldColor = new THREE.Color(), oldAlpha = renderer.getClearAlpha(), buf = new Uint8Array(px * px * 4);
+      renderer.getClearColor(oldColor);
+      try { renderer.setRenderTarget(rt); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, px, px, buf); }
+      finally { renderer.setRenderTarget(oldTarget); renderer.setClearColor(oldColor, oldAlpha); rt.dispose(); }
+      var cv = document.createElement('canvas'); cv.width = cv.height = px;
+      var g2 = cv.getContext('2d'), img = g2.createImageData(px, px);
+      for (var y = 0; y < px; y++) img.data.set(buf.subarray((px - 1 - y) * px * 4, (px - y) * px * 4), y * px * 4);   // (it comes upside down)
+      g2.putImageData(img, 0, 0);
+      return (furnPics[key] = cv.toDataURL());
+    }
+
     loadFurniture(TABLE_GLB_URL, TABLE_HEIGHT, function(table, tSize){
       loadFurniture(CHAIR_GLB_URL, CHAIR_HEIGHT, function(chair, cSize){
+        furnBase.table = { model: table.children[0], size: tSize };
+        furnBase.chair = { model: chair.children[0], size: cSize };
+        furnBase.chair.seat = cSize.y * CHAIR_SEAT;   // (where the guests sit)
+        table.userData.tier = chair.userData.tier = 2;   // (copied to every table and chair: the first model is step 2)
         TABLE_SPOTS.forEach(function(spot, ti){
           var t = table.clone(); t.position.set(spot[0], 0, spot[1]); scene.add(t);
           if (decor) decor.dressTable(t, spot, tSize, ti);
@@ -1142,6 +1230,7 @@
             set.half = { x: tSize.x / 2 + 0.05, z: dz + cSize.z / 2 + 0.05 };   // (the table with its chairs)
           });
         });
+        ['table', 'chair'].forEach(function(kind){ furnWant[kind].forEach(function(t, n){ if (t) setFurnLook(kind, n, t); }); });   // (looks asked for before the furniture was there)
         characters.forEach(prepareSeat);
       });
     });

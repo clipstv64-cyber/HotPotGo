@@ -114,6 +114,10 @@ Wer seine Schüssel hat, isst mit dem Löffel: die rechte Hand schöpft aus der 
 
 Drei leise Dauergeräusche, jeweils lauter, je näher der Koch steht: der Topf blubbert, solange er heiß ist und Brühe darin ist; die Gäste murmeln (je mehr sitzen, desto mehr; aus der Küche leiser); der Holzofen knistert. Dazu einzelne Geräusche: die Türglocke, wenn ein Gast hereinkommt, die Kasse, wenn einer bezahlt, ein Brummen, wenn einer verärgert geht. Alle laufen über den Lautstärkeregler „Sounds“.
 
+## Möbel in fünf Stufen (28.11.2026)
+
+Tische und Stühle haben fünf Looks, die den Ambience-Stufen folgen: Schrott (wackeliger Tisch, klapprige Stühle), Second-Hand (die bisherigen Möbel), Taverne (Bauerntisch, Stühle mit Kissen), Bistro (Säulentisch, geschwungene Stühle), Salon (Marmortisch mit Gold, Samtstühle). Jedes Stück wird einzeln aufgewertet, immer eine Stufe auf einmal, am Tablet unter „Furniture“: ein Plan des Gastraums, Tische und Stühle nach Stufe gefärbt; ein Klick zeigt das Stück jetzt und danach mit Preis (Stuhl 25/60/140/320 €, Tisch 40/100/220/500 €). Eine Stufe geht erst, wenn die Ambience-Stufe gelernt ist. Schönere Möbel heben die Stimmung (alles im Salon: +0,12). Neue Spiele beginnen beim Schrott, alte Spielstände bei Second-Hand. Die neuen Modelle stehen genau auf dem Platz der alten, Sitz und Tischplatte in derselben Höhe. Als Nächstes: Lampen, die gekauften Möbel, Bar und Barhocker, dann ganz neue Möbel.
+
 ## Absprachen
 
 - **Nicht vom Konzept abweichen** (Wunsch vom 20.11.2026). Wo das Konzept etwas offen

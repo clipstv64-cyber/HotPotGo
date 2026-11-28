@@ -243,6 +243,14 @@
     { key: 'coatrack', name: 'Coat rack',     price: 35,  mood: 0.02, text: 'A wooden coat rack for the guests\u2019 coats.' }
   ];
   var FURNITURE_MAX = 4;   // pieces of one kind at most
+  // the tables' and chairs' looks: the five steps of the Ambience tree, each piece brought up one step at a time
+  var FURN_TIERS = { table: [0, 0, 40, 100, 220, 500], chair: [0, 0, 25, 60, 140, 320] };   // what bringing a piece up to step 1 .. 5 costs
+  var FURN_TIER_NAME = { table: ['', 'Wobbly table', 'Plain wooden table', 'Farmhouse table', 'Bistro pedestal table', 'Marble salon table'],
+                         chair: ['', 'Rickety chair', 'Plain wooden chair', 'Cushioned farmhouse chair', 'Curled bistro chair', 'Velvet salon chair'] };
+  var FURN_TIER_PIC = { table: [null, 'textures/tier_table1.webp', null, 'textures/tier_table3.webp', 'textures/tier_table4.webp', 'textures/tier_table5.webp'],
+                        chair: [null, 'textures/tier_chair1.webp', null, 'textures/tier_chair3.webp', 'textures/tier_chair4.webp', 'textures/tier_chair5.webp'] };   // (none: drawn from the model)
+  var CHAIR_BACK_SHARE = 0.15;  // (the backrest's share of a chair's depth, drawn on the tablet's plan)
+  var FURN_TIER_MOOD = 0.12;   // added to the mood when every table and chair is in the top step (none in the first)
   // The dining room's walls and floor are done by hand: a bucket of paint is enough for PAINT_COVERS wall
   // panels, a pack of floor for FLOOR_COVERS squares. They are delivered to the storeroom like supplies,
   // carried to the dining room and put on panel by panel (E), square by square.
@@ -457,6 +465,7 @@
         windows: {},                                  // the front windows: id -> cells, '1' dirty / '0' clean
         restored: false,                              // the first grime, trash and dirty windows of a new restaurant are there
         xp: 0,                                        // the chef's experience (levels: LEVEL_XP)
+        looks: { base: 1, table: {}, chair: {} },     // each table's and chair's step (1 junk .. 5 luxury); base: what the others are
         day: newDay(1)
       };
       ['knife', 'broth', 'spice', 'roller', 'mallet', 'rag', 'bag'].forEach(function(kind){
@@ -518,8 +527,16 @@
       if (work) TREES[3].steps.forEach(function(st){ if (st.only === work && has(st.key)) s += 0.5; });
       return s;
     }
+    // the tables and chairs: how many there are, the step each is in
+    function pieceCount(kind){ return ctx.tables && ctx.tables.count ? ctx.tables.count(kind) : 0; }
+    function tierOf(kind, i){ var L = state.looks || {}, t = (L[kind] || {})[i] || L.base || 2; return t >= 1 && t <= 5 ? Math.floor(t) : 2; }   // (looked over: the host's state comes unchecked)
+    function looksShare(){   // (0: all junk .. 1: all luxury)
+      var n = 0, sum = 0;
+      ['table', 'chair'].forEach(function(k){ for (var i = 0; i < pieceCount(k); i++){ sum += tierOf(k, i) - 1; n++; } });
+      return n ? sum / (n * 4) : 0;
+    }
     function mood(){
-      var m = RULES.review.mood + TREES[0].steps.reduce(function(s, st){ return s + (st.mood && has(st.key) ? st.mood : 0); }, 0) + (state.owned.candles ? SHOP_EFFECT.candles : 0) + (state.owned.plants ? SHOP_EFFECT.plants : 0) + (state.owned.bigroom ? SHOP_EFFECT.bigroom : 0);
+      var m = RULES.review.mood + FURN_TIER_MOOD * looksShare() + TREES[0].steps.reduce(function(s, st){ return s + (st.mood && has(st.key) ? st.mood : 0); }, 0) + (state.owned.candles ? SHOP_EFFECT.candles : 0) + (state.owned.plants ? SHOP_EFFECT.plants : 0) + (state.owned.bigroom ? SHOP_EFFECT.bigroom : 0);
       state.furniture.forEach(function(f){ var it = furnitureItem(f.key); if (it && f.placed && !MODELS[f.key].failed) m += it.mood; });
       m += LOOK_MOOD * (doneShare('walls', 'cream') + doneShare('floor', 'tiles')) / 2;
       return clamp(m);
@@ -802,6 +819,12 @@
           var ls = STEP[arg];
           if (!ls || shopItem(arg) || has(arg) || stepBlock(arg) || state.money < stepPrice(arg)) return false;
           state.money -= stepPrice(arg); day.spent += stepPrice(arg); state.owned[arg] = true; return true;
+        case 'lookUp':     // a table or chair brought up one step of the Ambience tree: arg = { kind: 'table' | 'chair', i (its number) }
+          var lk = arg && (arg.kind === 'table' || arg.kind === 'chair') ? arg.kind : null, li = arg && arg.i;
+          if (!lk || !(li >= 0 && li < pieceCount(lk) && Math.floor(li) === li)) return false;
+          var lt = tierOf(lk, li) + 1, lp = FURN_TIERS[lk][lt];
+          if (lt > 5 || !has(TREES[0].steps[lt - 1].key) || state.money < lp) return false;
+          state.money -= lp; day.spent += lp; state.looks[lk][li] = lt; return true;
         case 'buyFurniture':   // a piece of furniture: it waits to be placed (arg = its key)
           var fi = furnitureItem(arg);
           if (!fi || stepBlock(arg) || state.money < fi.price || state.furniture.some(function(f){ return !f.placed; }) || state.furniture.filter(function(f){ return f.key === arg; }).length >= FURNITURE_MAX) return false;
@@ -1257,6 +1280,14 @@
       '.hp-pc .plan .plot:hover .lot{fill:rgba(240,180,41,.4)}.hp-pc .plan .plot.on .lot{fill:rgba(63,95,128,.3);stroke:#3f5f80;stroke-dasharray:none;stroke-width:3.5}' +
       '.hp-pc .plan .plot.done .lot{fill:rgba(63,138,44,.18);stroke:#3f8a2c}.hp-pc .plan .plot.later .lot{fill:rgba(44,58,72,.08);stroke:#9aa5b1}' +
       '.hp-pc .build-opt{padding:8px 0;border-top:1px solid rgba(44,58,72,.12)}.hp-pc .build-opt:first-of-type{border-top:none}.hp-pc .build-opt .primary{margin-top:6px}' +
+      // the furniture page: the dining room's plan, each piece coloured by its look
+      '.hp-pc .fplan{width:100%;max-height:60vh;display:block;margin:0 auto}.hp-pc .fp{cursor:pointer}.hp-pc .fp rect{stroke:#2c3a48;stroke-width:2}.hp-pc .fp rect.back{fill:rgba(44,58,72,.45);stroke:none}' +
+      '.hp-pc .fp:hover rect:first-child{stroke:#f0b429;stroke-width:3.5}.hp-pc .fp.on rect:first-child{stroke:#3f5f80;stroke-width:5}' +
+      '.hp-pc .ft1{fill:#8d8a86;background:#8d8a86}.hp-pc .ft2{fill:#d6bf94;background:#d6bf94}.hp-pc .ft3{fill:#d98b4a;background:#d98b4a}.hp-pc .ft4{fill:#5fa06a;background:#5fa06a}.hp-pc .ft5{fill:#e3c14d;background:#e3c14d}' +
+      '.hp-pc .flegend{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin-top:8px;font-size:13px;color:#2c3a48}.hp-pc .flegend i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid #2c3a48}' +
+      '.hp-pc .fpics{display:flex;align-items:center;justify-content:center;gap:6px;margin:6px 0 10px}.hp-pc .fpics figure{margin:0;text-align:center;flex:1}' +
+      '.hp-pc .fpics i{display:flex;align-items:center;justify-content:center;width:104px;height:104px;margin:0 auto;border-radius:12px;background:#fff;overflow:hidden}.hp-pc .fpics img{width:100px;height:100px;object-fit:contain}' +
+      '.hp-pc .fpics figcaption{font-size:12px;color:#5a6b7c;margin-top:4px}.hp-pc .fpics figcaption b{display:block;color:#2c3a48;font-size:13px}.hp-pc .farrow{font-size:30px;color:#5a6b7c}' +
       // the overview
       '.hp-pc .ov{flex:1;min-width:0;display:grid;grid-template-columns:1.55fr 1fr;grid-template-rows:auto 1fr;gap:16px}' +
       '.hp-pc .ov .card{display:flex;flex-direction:column;min-height:0}' +
@@ -4318,6 +4349,10 @@
       mpStep(dt);
       if (levelUp && !hold && !(note.t > 0)){ say('Level ' + levelUp + '! New skills to learn \u2013 Tablet (Tab): Skills', 5); dingSound(0.8); levelUp = 0; }
       if (ctx.openKitchenEnd && !!state.owned.kitchenext !== !!shown.kitchenext){ shown.kitchenext = !!state.owned.kitchenext; ctx.openKitchenEnd(shown.kitchenext); }
+      if (ctx.furnLook) ['table', 'chair'].forEach(function(k){   // (the tables and chairs as they look now)
+        var sh = shown['look_' + k] || (shown['look_' + k] = []), n = pieceCount(k);
+        for (var i = 0; i < n; i++){ var t = tierOf(k, i); if (sh[i] !== t){ sh[i] = t; ctx.furnLook(k, i, t); } }
+      });
       var Wc = ctx.getWaiter && ctx.getWaiter().place, Cc = ctx.getCleaner && ctx.getCleaner().place;   // (the trained staff walk faster)
       if (Wc){ if (!Wc.speed0) Wc.speed0 = Wc.speed; Wc.speed = Wc.speed0 * (has('waiterFast') ? 1.25 : 1); }
       if (Cc){ if (!Cc.speed0) Cc.speed0 = Cc.speed; Cc.speed = Cc.speed0 * (has('cleanerFast') ? 1.25 : 1); }
@@ -4694,6 +4729,7 @@
       clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>',
       skills: '<svg viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2"/><circle cx="12" cy="6" r="2.2"/><circle cx="18" cy="18" r="2.2"/><circle cx="12" cy="12.5" r="2.2"/><path d="M12 8.2v2.1M10.6 14.2L7.4 16.4M13.4 14.2l3.2 2.2"/></svg>',
       build: '<svg viewBox="0 0 24 24"><path d="M3 4h18v16H3z"/><path d="M3 11h8V4M11 11v4h10M15 15v5"/></svg>',
+      furnish: '<svg viewBox="0 0 24 24"><path d="M7 3v8h9M7 11v10M16 11v10M7 16h9"/><path d="M7 3h2"/></svg>',
       craft: '<svg viewBox="0 0 24 24"><path d="M14 3.5l6.5 6.5-3 3L11 6.5z"/><path d="M12.5 8L4 16.5 7.5 20 16 11.5"/></svg>',
       lock: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
       check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
@@ -4708,7 +4744,7 @@
     }
     // the screen follows the state: drawn again whenever something on it has changed
     // the tablet's buttons, in order: [what it shows, its name]; Equipment, Staff and Design are parts of the shop
-    var TABLET_NAV = [['overview', 'Overview'], ['supplies', 'Order'], ['skills', 'Skills'], ['build', 'Build'], ['equip', 'Equipment'], ['staff', 'Staff'], ['design', 'Design'], ['reviews', 'Reviews'], ['accounts', 'Finances'], ['menu', 'Menu']];
+    var TABLET_NAV = [['overview', 'Overview'], ['supplies', 'Order'], ['skills', 'Skills'], ['build', 'Build'], ['equip', 'Equipment'], ['staff', 'Staff'], ['design', 'Design'], ['furnish', 'Furniture'], ['reviews', 'Reviews'], ['accounts', 'Finances'], ['menu', 'Menu']];
     var SHOP_GROUPS = { equip: ['kitchen', 'room', 'furniture', 'recipes'], staff: ['staff'], design: ['walls', 'tiles', 'floors'] };
     // what is worth doing next (the overview's list): [text, the page that helps (or null), done]
     function todoList(){
@@ -4795,7 +4831,7 @@
     function drawPC(){
       if (!pc) return;
       var day = state.day, total = priceOf(pc.cart), boxes = parcels();
-      var sig = [pc.page + '/' + (pc.group || '') + '/' + (pc.plot || '') + '/' + (pc.page === 'skills' ? Math.floor(state.xp || 0) + '/' + (pc.skSel || '') + '/' + state.furniture.length : '') + '/' + (pc.tablet ? (state.grime || []).length + (state.trash || []).length + (play.getStains ? play.getStains().length : 0) + '/' + Object.keys(state.items).length : ''), JSON.stringify(pc.cart), pc.said, state.money, JSON.stringify(state.prices) + JSON.stringify(state.offer), GOODS.map(function(k){ return oneDec(stockOf(k)) + '/' + room(k) + '/' + coming(k) + '/' + (state.store[k] || 0); }).join(' '),
+      var sig = [pc.page + '/' + (pc.group || '') + '/' + (pc.plot || '') + '/' + (pc.page === 'skills' ? Math.floor(state.xp || 0) + '/' + (pc.skSel || '') + '/' + state.furniture.length : '') + '/' + (pc.page === 'furnish' ? JSON.stringify(state.looks) + pc.fSel + (ctx.tables ? ctx.tables.list().concat(ctx.tables.chairs()).map(function(t){ return t.x.toFixed(1) + t.z.toFixed(1) + (t.rot || 0).toFixed(1); }).join() : '') : '') + '/' + (pc.tablet ? (state.grime || []).length + (state.trash || []).length + (play.getStains ? play.getStains().length : 0) + '/' + Object.keys(state.items).length : ''), JSON.stringify(pc.cart), pc.said, state.money, JSON.stringify(state.prices) + JSON.stringify(state.offer), GOODS.map(function(k){ return oneDec(stockOf(k)) + '/' + room(k) + '/' + coming(k) + '/' + (state.store[k] || 0); }).join(' '),
                  state.orders.map(function(o){ return Math.ceil(o.left); }).join(','), boxes.map(function(p){ return p.at + JSON.stringify(p.goods); }).join(','),
                  day.n, day.phase, day.served, day.lost, day.sales, day.tips, day.spent, state.history.length, Object.keys(state.owned).join(','), pc.shopCat, state.furniture.length, state.furniture.filter(function(f){ return f.placed; }).length, state.reviews.length ? state.reviews[state.reviews.length - 1].id : 0].join('|');
       var when = pc.tablet ? clockText() : 'Day ' + day.n + ' · ' + clockText() + ' · ' + (day.phase === 'open' ? 'Open' : day.phase === 'prep' ? 'Closed' : 'Closed for today');
@@ -4828,6 +4864,42 @@
         var board = '<div class="sk-view" data-skview><div class="sk-board" style="width:' + boardW + 'px;height:' + boardH + 'px">' +
           '<svg class="sk-lines" width="' + boardW + '" height="' + boardH + '">' + lines + '</svg>' + titles + nodes + '</div></div>';
         html = '<div class="col" style="flex:1;overflow:hidden">' + board + '</div><div class="col" style="width:250px;flex:none">' + head + skillDetail(pc.skSel || 'amb2') + '</div>';
+      } else if (pc.page === 'furnish'){
+        title = 'Furniture'; sub = 'Click a table or chair on the plan to give it a better look';
+        var TL = ctx.tables, fx0 = state.owned.bigroom ? -15.5 : -10, FS = 60, tl = TL ? TL.list() : [], cl = TL ? TL.chairs() : [];
+        var bx = [3.9, fx0], bz = [10, -10];   // (the plan shows the part of the room with the furniture, a little room around it)
+        tl.concat(cl).forEach(function(p){ bx = [Math.min(bx[0], p.x - 0.7), Math.max(bx[1], p.x + 0.7)]; bz = [Math.min(bz[0], p.z - 0.7), Math.max(bz[1], p.z + 0.7)]; });
+        if (bx[0] > bx[1]){ bx = [fx0, 3.9]; bz = [-10, 10]; }   // (no furniture yet: the whole room)
+        bx = [Math.max(fx0 - 0.3, bx[0]), Math.min(4.2, bx[1])]; bz = [Math.max(-10.3, bz[0]), Math.min(10.3, bz[1])];
+        // (lying across the screen: the room's length (z) from left to right, its width (x) from top to bottom)
+        var PU = function(z){ return ((z - bz[0]) * FS).toFixed(1); }, PV = function(x){ return ((x - bx[0]) * FS).toFixed(1); };
+        var fsel = pc.fSel && pc.fSel[1] < pieceCount(pc.fSel[0]) ? pc.fSel : (pieceCount('table') ? ['table', 0] : null);
+        var plan = '<svg class="plan fplan" viewBox="0 0 ' + ((bz[1] - bz[0]) * FS).toFixed(0) + ' ' + ((bx[1] - bx[0]) * FS).toFixed(0) + '">' +
+          '<rect x="' + PU(-10) + '" y="' + PV(fx0) + '" width="' + (20 * FS).toFixed(1) + '" height="' + ((3.9 - fx0) * FS).toFixed(1) + '" class="room"/>';
+        function piece(kind, i, x, z, w, d, rot){   // (w: across x, d: along z; a chair's back at its -z)
+          var on = fsel && fsel[0] === kind && fsel[1] === i;
+          return '<g data-do="fsel:' + kind + ':' + i + '" class="fp ft' + tierOf(kind, i) + (on ? ' on' : '') + '" transform="translate(' + PU(z) + ' ' + PV(x) + ') rotate(' + (rot * 180 / Math.PI).toFixed(1) + ')">' +
+            '<rect x="' + (-d * FS / 2).toFixed(1) + '" y="' + (-w * FS / 2).toFixed(1) + '" width="' + (d * FS).toFixed(1) + '" height="' + (w * FS).toFixed(1) + '" rx="' + (kind === 'chair' ? 3 : 5) + '"/>' +
+            (kind === 'chair' ? '<rect class="back" x="' + (-d * FS / 2).toFixed(1) + '" y="' + (-w * FS / 2).toFixed(1) + '" width="' + (d * FS * CHAIR_BACK_SHARE).toFixed(1) + '" height="' + (w * FS).toFixed(1) + '"/>' : '') + '</g>';
+        }
+        tl.forEach(function(t){ plan += piece('table', t.i, t.x, t.z, t.top.x * 2, t.top.z * 2, 0) + '<text x="' + PU(t.z) + '" y="' + (+PV(t.x) + 7) + '">' + (t.i + 1) + '</text>'; });   // (its box: already as it stands)
+        cl.forEach(function(c){ plan += piece('chair', c.k, c.x, c.z, c.size.x, c.size.z, c.rot); });
+        plan += '</svg>';
+        var legend = '<div class="flegend">' + TREES[0].steps.map(function(s, n){ return '<span><i class="ft' + (n + 1) + '"></i>' + s.name + '</span>'; }).join('') + '</div>';
+        var fcard = '<div class="card"><p class="muted">No tables yet.</p></div>';
+        if (fsel){
+          var fk = fsel[0], fi = fsel[1], now = tierOf(fk, fi), nx = now + 1, nstep = TREES[0].steps[nx - 1], fpic = function(t){ var s = FURN_TIER_PIC[fk][t] || (ctx.furnPic && ctx.furnPic(fk, t)); return s ? '<img src="' + s + '" alt="">' : ''; };
+          fcard = '<div class="card fdetail"><h4>' + (fk === 'table' ? 'Table ' + (fi + 1) : cl[fi] && cl[fi].table >= 0 ? 'A chair at table ' + (cl[fi].table + 1) : 'A chair on its own') + '</h4>' +
+            '<div class="fpics"><figure><i>' + fpic(now) + '</i><figcaption>Now<b>' + FURN_TIER_NAME[fk][now] + '</b></figcaption></figure>' +
+            (nstep ? '<span class="farrow">›</span><figure><i>' + fpic(nx) + '</i><figcaption>Next<b>' + FURN_TIER_NAME[fk][nx] + '</b></figcaption></figure>' : '') + '</div>' +
+            '<div class="row"><span>Look</span><b>' + TREES[0].steps[now - 1].name + ' (' + now + ' of 5)</b></div>' +
+            (!nstep ? '<p class="ok" style="margin-top:8px">✓ The finest there is.</p>'
+             : !has(nstep.key) ? '<p class="sk-why">' + ICON.lock + 'Learn “' + nstep.name + '” first (Skills)</p>'
+             : '<button class="primary" data-do="lookup:' + fk + ':' + fi + '"' + (state.money < FURN_TIERS[fk][nx] ? ' disabled' : '') + '>Upgrade · ' + euro(FURN_TIERS[fk][nx]) + '</button>') +
+            (pc.said ? '<p class="' + pc.said[1] + '" style="margin-top:6px">' + pc.said[0] + '</p>' : '') +
+            '<p class="muted small" style="margin-top:10px">Finer furniture puts guests in a better mood.</p></div>';
+        }
+        html = '<div class="col" style="flex:1"><div class="card" style="padding:8px">' + plan + legend + '</div></div><div class="col" style="width:280px;flex:none">' + fcard + '</div>';
       } else if (pc.page === 'build'){
         title = 'Build'; sub = 'Choose a place on the plan, then what to build there';
         var sel = PLOTS.filter(function(p){ return p.key === pc.plot; })[0] || PLOTS[0], SX = 18, OX = 16.5, OZ = 17;   // (the plan: metres to pixels)
@@ -5047,7 +5119,12 @@
       else if (p[0] === 'learn'){ if (act('learn', k)){ pc.said = [stepName(k) + ' \u2013 learned!', 'ok']; saveNow(false); } else pc.said = ['This is not possible.', 'warn']; }
       else if (p[0] === 'page'){
         if (SHOP_GROUPS[k]){ pc.page = 'shop'; pc.group = k; if (SHOP_GROUPS[k].indexOf(pc.shopCat) < 0) pc.shopCat = SHOP_GROUPS[k][0]; }
-        else { pc.page = k === 'accounts' || k === 'reviews' || k === 'shop' || k === 'menu' || k === 'overview' || k === 'skills' || k === 'build' ? k : 'supplies'; pc.group = null; }
+        else { pc.page = k === 'accounts' || k === 'reviews' || k === 'shop' || k === 'menu' || k === 'overview' || k === 'skills' || k === 'build' || k === 'furnish' ? k : 'supplies'; pc.group = null; }
+      }
+      else if (p[0] === 'fsel'){ if ((k === 'table' || k === 'chair') && +p[2] >= 0 && +p[2] < pieceCount(k)) pc.fSel = [k, +p[2]]; }
+      else if (p[0] === 'lookup'){
+        if (act('lookUp', { kind: k, i: +p[2] })){ pc.said = [FURN_TIER_NAME[k][tierOf(k, +p[2])] + ' – in place!', 'ok']; saveNow(false); }
+        else pc.said = ['This is not possible.', 'warn'];
       }
       else if (p[0] === 'dearer' || p[0] === 'cheaper'){ if (!act('price', { dish: k, price: dishPrice(k) + (p[0] === 'dearer' ? 1 : -1) })) pc.said = ['The price cannot go ' + (p[0] === 'dearer' ? 'higher.' : 'lower.'), 'warn']; else saveNow(false); }
       else if (p[0] === 'offer'){ if (!act('offer', { dish: k, on: p[2] === 'on' })) pc.said = ['At least one dish stays on the menu.', 'warn']; else saveNow(false); }
@@ -5505,6 +5582,14 @@
         });
         st.tables = tables;
       }
+      if (ok){   // the tables' and chairs' looks (an older save has none: its furniture is the plain one, step 2)
+        var lks = st.looks && typeof st.looks === 'object' ? st.looks : { base: 2 }, looks = { base: lks.base === 1 ? 1 : 2, table: {}, chair: {} };
+        ['table', 'chair'].forEach(function(kind){
+          var m = lks[kind]; if (!m || typeof m !== 'object') return;
+          Object.keys(m).forEach(function(k){ if (/^[0-9]+$/.test(k) && +k < MAX_SEATS && [1, 2, 3, 4, 5].indexOf(m[k]) >= 0) looks[kind][k] = m[k]; });
+        });
+        st.looks = looks;
+      }
       if (ok){   // where decor things were moved to (an older save has none)
         var props = {};
         if (st.props && typeof st.props === 'object') Object.keys(st.props).forEach(function(k){
@@ -5799,7 +5884,7 @@
     var MP_OK = {}; ('addToPot bagTrash buy buyLook buyLookHere close cut dip dismiss dumpPot emptyBag endDay heat ladle lay layPaid loadWasher nextDay offer open order paint paintCells pickFloor pickUp ' +
       'pour pourBack price purchase putBack putDown putFridge putHome putKnife putStore returnBowl roll scrub season serve setDown startWasher stir take takeBowl takeFridge takeStore throw tile toBoard toDock ' +
       'toPass turnBoard unpack unpackStore wash wipe wipeWindow learn').split(' ').forEach(function(k){ MP_OK[k] = 1; });
-    var MP_HOSTS = { buyFurniture: 1, place: 1, unplace: 1 };   // (the furniture: the host's)
+    var MP_HOSTS = { buyFurniture: 1, place: 1, unplace: 1, lookUp: 1 };   // (the furniture: the host's)
     var mpAt = new T.Vector3(), mpEl = null;
     var MP_SIM = { seated: 1, left: 1, arrive: 1, ready: 1, staffWipe: 1, serveBy: 1, hit: 1 };   // (what the game does by itself: the host's only)
     function r3(n){ return Math.round(n * 1000) / 1000; }
