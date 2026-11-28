@@ -181,7 +181,7 @@
                  bagTrash: 1, emptyBag: 3, endDay: 25, open: 4, unpack: 2, unpackStore: 2 };   // (painting and wiping: see xpFor)
   var TREES = [
     { key: 'look', name: 'Ambience', sub: 'From junk shop to luxury', icon: 'design', steps: [
-      { key: 'amb1', name: 'Junk Shop Charm', level: 1, price: 0, text: 'Where it all begins: rickety chairs, a few old pictures.' },
+      { key: 'amb1', name: 'Junk Shop Charm', level: 1, price: 0, text: 'Where it all begins: rickety chairs, a few old pictures on the wall and a lot of good will.' },
       { key: 'amb2', name: 'Second-Hand Comfort', level: 2, price: 150, mood: 0.04, text: 'Guests like the room a little better. Unlocks the coat rack, table candles and potted plants.' },
       { key: 'amb3', name: 'Cosy Tavern', level: 3, price: 400, mood: 0.05, text: 'A warm, homely room. Unlocks the leather sofa, the wood stove and the old piano.' },
       { key: 'amb4', name: 'Fine Bistro', level: 5, price: 900, mood: 0.07, text: 'Guests dress up to come. Unlocks the jukebox and the fish tank.' },
@@ -199,9 +199,27 @@
     { key: 'craft', name: 'Craft', sub: 'Your own hands', icon: 'craft', steps: [
       { key: 'craft0', name: 'Handyman', level: 1, price: 0, text: 'You can paint, tile, lay floors and scrub.' },
       { key: 'craft1', name: 'Steady Hand', level: 2, price: 120, needs: 'craft0', text: 'Painting, tiling, laying floors and scrubbing go a quarter faster.' },
-      { key: 'craft2', name: 'Quick Hands', level: 4, price: 300, needs: 'craft1', text: 'A quarter faster again.' },
+      { key: 'craft2', name: 'Quick Hands', level: 4, price: 300, needs: 'craft1', text: 'All your handiwork goes a quarter faster again.' },
+      { key: 'paintPro', name: 'Roller Pro', level: 3, price: 200, needs: 'craft1', only: 'paint', text: 'Painting walls goes half as fast again.' },
+      { key: 'tilePro', name: 'Tile Setter', level: 3, price: 200, needs: 'craft1', only: 'tile', text: 'Tiling walls goes half as fast again.' },
+      { key: 'floorPro', name: 'Floor Layer', level: 4, price: 220, needs: 'craft1', only: 'floor', text: 'Laying floors goes half as fast again.' },
+      { key: 'scrubPro', name: 'Scrub Master', level: 4, price: 160, needs: 'craft1', only: 'scrub', text: 'Scrubbing grime and wiping windows goes half as fast again.' },
       { key: 'craft3', name: 'Master Builder', level: 6, price: 700, needs: 'craft2', text: 'And a quarter faster again. (More tools come later.)' } ] }
   ];
+  // each tree on the board: [key, column, row, the step it hangs from]; 'item:' keys are the furniture and the room's things a step unlocks
+  var BOARD = {
+    look: [['amb1', 2, 0], ['amb2', 2, 1, 'amb1'], ['amb3', 2, 2, 'amb2'], ['amb4', 2, 3, 'amb3'], ['amb5', 2, 4, 'amb4'],
+           ['item:coatrack', 0, 1, 'amb2'], ['item:candles', 1, 1.55, 'amb2'], ['item:plants', 3.1, 1.3, 'amb2'],
+           ['item:sofa', 0, 2, 'amb3'], ['item:woodstove', 1, 2.55, 'amb3'], ['item:piano', 3.1, 2.3, 'amb3'],
+           ['item:jukebox', 1, 3.55, 'amb4'], ['item:aquarium', 3.1, 3.3, 'amb4']],
+    kitchen: [['kit1', 1.5, 0], ['bowls', 0, 1, 'kit1'], ['cleaver', 1.5, 1, 'kit1'], ['bigfridge', 3, 1, 'kit1'], ['dishwasher', 0, 2, 'bowls'], ['stove', 1.5, 2, 'cleaver'], ['pot2', 1.5, 3, 'stove']],
+    staff: [['staff1', 0.75, 0], ['waiter', 0, 1, 'staff1'], ['cleaner', 1.5, 1, 'staff1'], ['waiterFast', 0, 2, 'waiter'], ['cleanerFast', 1.5, 2, 'cleaner']],
+    craft: [['craft0', 2, 0], ['craft1', 2, 1, 'craft0'], ['paintPro', 0, 2, 'craft1'], ['tilePro', 1, 2.45, 'craft1'], ['craft2', 2, 2, 'craft1'], ['floorPro', 3, 2.45, 'craft1'], ['scrubPro', 4, 2, 'craft1'], ['craft3', 2, 3, 'craft2']]
+  };
+  var PICTURE = { amb1: 'crate', amb2: 'coatrack', amb3: 'woodstove', amb4: 'jukebox', amb5: 'piano', kit1: 'pot', bowls: 'bowl', cleaver: 'knife', bigfridge: 'sausage',
+    stove: 'pot', pot2: 'pot', dishwasher: 'textures/shop_dishwasher.webp', staff1: 'ladle', waiter: 'textures/shop_waiter.webp', cleaner: 'textures/shop_cleaner.webp',
+    waiterFast: 'textures/shop_waiter.webp', cleanerFast: 'textures/shop_cleaner.webp', craft0: 'mallet', craft1: 'rag', craft2: 'roller', craft3: 'boards',
+    paintPro: 'paint', tilePro: 'tiles', floorPro: 'boards', scrubPro: 'rag', candles: 'candle', plants: 'plant' };
   var STEP = {};   // key -> { tree, step }
   TREES.forEach(function(t){ t.steps.forEach(function(s){ STEP[s.key] = { tree: t, step: s }; }); });
   var STARTS = { amb1: true, kit1: true, staff1: true, craft0: true };   // (owned from the start)
@@ -495,7 +513,11 @@
       if (NEEDS_LOOK[key] && !has(NEEDS_LOOK[key])) return 'Needs ' + stepName(NEEDS_LOOK[key]);
       return null;
     }
-    function craftSpeed(){ return 1 + 0.25 * ['craft1', 'craft2', 'craft3'].filter(has).length; }
+    function craftSpeed(work){   // (work: 'paint', 'tile', 'floor', 'scrub': its specialist adds half again)
+      var s = 1 + 0.25 * ['craft1', 'craft2', 'craft3'].filter(has).length;
+      if (work) TREES[3].steps.forEach(function(st){ if (st.only === work && has(st.key)) s += 0.5; });
+      return s;
+    }
     function mood(){
       var m = RULES.review.mood + TREES[0].steps.reduce(function(s, st){ return s + (st.mood && has(st.key) ? st.mood : 0); }, 0) + (state.owned.candles ? SHOP_EFFECT.candles : 0) + (state.owned.plants ? SHOP_EFFECT.plants : 0) + (state.owned.bigroom ? SHOP_EFFECT.bigroom : 0);
       state.furniture.forEach(function(f){ var it = furnitureItem(f.key); if (it && f.placed && !MODELS[f.key].failed) m += it.mood; });
@@ -1153,13 +1175,13 @@
       '.hp-pc.tablet .case{padding:20px;border-radius:30px;background:#18191c;box-shadow:0 30px 90px rgba(0,0,0,.65),0 0 0 2px #2c2f35,inset 0 0 0 1px #000;margin-bottom:0}' +
       '.hp-pc.tablet .case:before,.hp-pc.tablet .case:after{display:none}' +
       // ---- the tablet: blue-grey, rounded cream cards, blue buttons (its own look; the office computer keeps paper and wood) ----
-      '.hp-pc.tablet .screen{background:linear-gradient(180deg,#6389ad,#5a7ea2);border-radius:14px;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:#2c3a48}' +
-      '.hp-pc.tablet .side{width:212px;padding:16px 0 14px 16px;background:transparent;color:#fff;gap:9px}' +
+      '.hp-pc.tablet .screen{width:min(1180px,calc(100vw - 90px));height:min(720px,calc(100vh - 90px));background:linear-gradient(180deg,#6389ad,#5a7ea2);border-radius:14px;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:#2c3a48}' +
+      '.hp-pc.tablet .side{width:212px;padding:14px 0 12px 16px;background:transparent;color:#fff;gap:6px;overflow-y:auto;scrollbar-width:none}' +
       '.hp-pc.tablet .logo{padding:2px 6px 12px 2px;color:#fff;font:800 22px/1.1 "Segoe UI",system-ui,-apple-system,sans-serif;text-shadow:0 2px 3px rgba(20,35,55,.35)}' +
       '.hp-pc.tablet .logo i{width:42px;height:42px;background:#f7f1e6;color:#4a3626;box-shadow:0 2px 4px rgba(20,35,55,.3)}' +
       '.hp-pc.tablet .logo i svg{width:28px;height:28px}' +
       '.hp-pc.tablet .logo small{font:600 12px/1.3 "Segoe UI",system-ui,-apple-system,sans-serif;color:rgba(255,255,255,.72)}' +
-      '.hp-pc.tablet .nav{margin-right:14px;padding:9px 14px;gap:12px;border-radius:12px;background:#3f5f80;color:#fff;font:700 16px/1.2 "Segoe UI",system-ui,-apple-system,sans-serif;box-shadow:0 2px 0 rgba(20,35,55,.28)}' +
+      '.hp-pc.tablet .nav{flex:none;margin-right:14px;padding:7px 14px;gap:12px;border-radius:12px;background:#3f5f80;color:#fff;font:700 16px/1.2 "Segoe UI",system-ui,-apple-system,sans-serif;box-shadow:0 2px 0 rgba(20,35,55,.28)}' +
       '.hp-pc.tablet .nav svg{width:22px;height:22px;stroke-width:2.2}' +
       '.hp-pc.tablet .nav:hover{background:#4a6d91}' +
       '.hp-pc.tablet .nav.on{background:#f4eee2;color:#2c3a48;box-shadow:0 3px 8px rgba(20,35,55,.3)}' +
@@ -1188,10 +1210,35 @@
       '.hp-pc.tablet .tag,.hp-pc.tablet .staff-act button{font-family:"Segoe UI",system-ui,-apple-system,sans-serif}' +
       '.hp-pc.tablet .stars{color:#f0b429}.hp-pc.tablet .stars i{color:rgba(44,58,72,.2)}' +
       // the skill trees
-      '.hp-pc .sk-head{display:flex;align-items:center;gap:16px;padding:10px 18px}' +
+      '.hp-pc .sk-head{display:flex;align-items:center;gap:12px;padding:10px 14px}' +
       '.hp-pc .sk-lv{display:flex;flex-direction:column;align-items:center;justify-content:center;width:62px;height:62px;border-radius:50%;background:#3f5f80;color:#fff;font:800 28px/1 "Segoe UI",system-ui,sans-serif}' +
       '.hp-pc .sk-lv small{font:700 10px/1.2 "Segoe UI",system-ui,sans-serif;text-transform:uppercase;letter-spacing:1px}' +
       '.hp-pc .sk-bar{height:12px;border-radius:6px;background:rgba(44,58,72,.14);overflow:hidden;margin-bottom:5px}.hp-pc .sk-bar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#f0b429,#e8892b)}' +
+      '.hp-pc .col>.sk-view{position:relative;flex:1 1 auto;min-height:0;margin-top:2px;border-radius:14px;overflow:hidden;cursor:grab;background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.16),rgba(255,255,255,.04));box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}' +
+      '.hp-pc .sk-view.drag{cursor:grabbing}' +
+      '.hp-pc .sk-board{position:absolute;left:0;top:0;transform-origin:0 0}' +
+      '.hp-pc .sk-lines{position:absolute;left:0;top:0;pointer-events:none}' +
+      '.hp-pc .sk-lines path{fill:none;stroke:rgba(255,255,255,.55);stroke-width:5;stroke-linecap:round;stroke-dasharray:2 10}' +
+      '.hp-pc .sk-lines path.open{stroke:#f6c343;stroke-dasharray:none;opacity:.85}.hp-pc .sk-lines path.own{stroke:#9bd36f;stroke-dasharray:none;stroke-width:5}' +
+      '.hp-pc .sk-title{position:absolute;top:14px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;color:#fff;text-shadow:0 2px 3px rgba(20,35,55,.35)}' +
+      '.hp-pc .sk-title svg{width:26px;height:26px}.hp-pc .sk-title b{font:800 22px/1.1 "Segoe UI",system-ui,sans-serif}.hp-pc .sk-title small{flex-basis:100%;text-align:center;font:600 13px/1.2 "Segoe UI",system-ui,sans-serif;color:rgba(255,255,255,.78)}' +
+      '.hp-pc .sk-n{position:absolute;width:104px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;text-align:center}' +
+      '.hp-pc .sk-n .sk-pic{display:flex;align-items:center;justify-content:center;width:78px;height:78px;border-radius:50%;background:#f4eee2;box-shadow:0 4px 10px rgba(20,35,55,.35),inset 0 0 0 4px #9aa5b1;overflow:hidden;transition:transform .12s}' +
+      '.hp-pc .sk-n .sk-pic img{width:70px;height:70px;object-fit:contain}.hp-pc .sk-n .sk-pic svg{width:34px;height:34px;color:#6c7987}' +
+      '.hp-pc .sk-n img[src*="shop_"]{width:78px;height:78px;object-fit:cover}' +
+      '.hp-pc .sk-n:hover .sk-pic{transform:scale(1.08)}' +
+      '.hp-pc .sk-n b{padding:2px 7px;border-radius:8px;background:rgba(44,58,72,.72);color:#fff;font:700 12.5px/1.25 "Segoe UI",system-ui,sans-serif}' +
+      '.hp-pc .sk-n.own .sk-pic{box-shadow:0 4px 10px rgba(20,35,55,.35),inset 0 0 0 4px #5cae3a}' +
+      '.hp-pc .sk-n.open .sk-pic{box-shadow:0 0 0 4px rgba(246,195,67,.55),0 4px 12px rgba(20,35,55,.35),inset 0 0 0 4px #f0b429;animation:hpGlow 1.8s ease-in-out infinite}' +
+      '@keyframes hpGlow{50%{box-shadow:0 0 0 9px rgba(246,195,67,.12),0 4px 12px rgba(20,35,55,.35),inset 0 0 0 4px #f0b429}}' +
+      '.hp-pc .sk-n.locked .sk-pic{filter:grayscale(.85) brightness(.85)}.hp-pc .sk-n.locked b{background:rgba(44,58,72,.45)}' +
+      '.hp-pc .sk-n.leaf{width:90px}.hp-pc .sk-n.leaf .sk-pic{width:58px;height:58px}.hp-pc .sk-n.leaf .sk-pic img{width:52px;height:52px}.hp-pc .sk-n.leaf b{font-size:11.5px}' +
+      '.hp-pc .sk-n.sel .sk-pic{outline:4px solid #fff;outline-offset:3px}' +
+      '.hp-pc .sk-badge{position:absolute;top:-4px;right:6px;min-width:22px;padding:2px 6px;border-radius:10px;background:#3f5f80;color:#fff;font:800 11.5px/1.3 "Segoe UI",system-ui,sans-serif;box-shadow:0 2px 4px rgba(20,35,55,.35)}' +
+      '.hp-pc .sk-n.own .sk-badge{background:#3f8a2c}.hp-pc .sk-n.open .sk-badge{background:#d9890f}.hp-pc .sk-n.locked .sk-badge{background:#7b8794}' +
+      '.hp-pc .sk-detail{display:flex;flex-direction:column}.hp-pc .sk-big{display:flex;align-items:center;justify-content:center;width:120px;height:120px;margin:2px auto 8px;border-radius:50%;background:#e7dfcd;overflow:hidden}' +
+      '.hp-pc .sk-big img{width:108px;height:108px;object-fit:contain}.hp-pc .sk-big img[src*="shop_"]{width:120px;height:120px;object-fit:cover}.hp-pc .sk-big svg{width:50px;height:50px}' +
+      '.hp-pc .sk-why{display:flex;align-items:center;gap:6px;margin-top:9px;color:#b3321f;font-weight:700;font-size:13.5px}.hp-pc .sk-why svg{width:16px;height:16px}' +
       '.hp-pc .sk-trees{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}' +
       '.hp-pc .sk-tree{display:flex;flex-direction:column;align-items:stretch;padding:10px 10px 12px}' +
       '.hp-pc .sk-tree h4{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:16px}.hp-pc .sk-tree h4 svg{width:20px;height:20px}.hp-pc .sk-tree h4 small{flex-basis:100%;font:600 11.5px/1.2 "Segoe UI",system-ui,sans-serif;color:#6c7987}' +
@@ -2487,7 +2534,7 @@
       if (!(it.load > 1e-6)){ if (!R.dry){ R.dry = true; say('The roller is dry \u2013 dip it in the paint again'); } return; }
       if (state.decor.walls[p.id] === it.color && !state.decor.part[p.id]){ stopRolling(); return; }
       var part = state.decor.part[p.id], cells = part && part.color === it.color ? part.cells : '';
-      R.acc = (R.acc || 0) + (dt || 0) * (bigRoller ? RULES.paint.bigRate : RULES.paint.rate) * craftSpeed();
+      R.acc = (R.acc || 0) + (dt || 0) * (bigRoller ? RULES.paint.bigRate : RULES.paint.rate) * craftSpeed('paint');
       var want = Math.floor(R.acc), next = [], last = -1;
       for (var i = 0; i < g.cols && next.length < Math.max(1, want); i++)
         for (var k = 0; k < g.rows && next.length < Math.max(1, want); k++){
@@ -2846,7 +2893,7 @@
       }
       if (laying){
         if (hold || pc || !it || it.kind !== 'mallet' || (laying.pack !== null && !state.items[laying.pack]) || Math.hypot(me.x - laying.from.x, me.z - laying.from.z) > 0.35) stopLaying();   // (he walked off)
-        else if ((laying.t = (laying.t || 0) + dt) >= RULES.restore.layRow / craftSpeed()){ laying.t = 0; handSwing = 0.3; knock(); }   // (a row each time, the mallet in hand knocks)
+        else if ((laying.t = (laying.t || 0) + dt) >= RULES.restore.layRow / craftSpeed('floor')){ laying.t = 0; handSwing = 0.3; knock(); }   // (a row each time, the mallet in hand knocks)
       }
     }
     // a bowl of soup: the stew bowl with a smooth top in the soup's colour (the stew shows its own)
@@ -4679,10 +4726,76 @@
       if (out.filter(function(t){ return !t[2]; }).length === 0) out.push(['Everything is in order \u2013 well cooked!', null, true]);
       return out.slice(0, 4);
     }
+    // a step's (or a thing's) picture, its state on the board and its detail card
+    function skillPic(key){
+      var k = PICTURE[key] || key, p = /\//.test(k) ? k : thumb(k);
+      return p ? '<img src="' + p + '" alt="">' : ICON.skills;
+    }
+    function itemName(k){ var f = furnitureItem(k), t = shopItem(k); return f ? f.name : t ? t.name : k; }
+    function itemPrice(k){ var f = furnitureItem(k), t = shopItem(k); return f ? f.price : t ? t.price : 0; }
+    function itemCount(k){ return furnitureItem(k) ? state.furniture.filter(function(f){ return f.key === k; }).length : state.owned[k] ? 1 : 0; }
+    function skillState(key, item){
+      if (item){
+        var lockI = stepBlock(item), n = itemCount(item);
+        return { cls: 'item ' + (lockI ? 'locked' : n ? 'own' : 'open'), badge: lockI ? null : n ? (furnitureItem(item) ? n + '\u00d7' : '\u2713') : euro(itemPrice(item)) };
+      }
+      if (has(key)) return { cls: 'own', badge: '\u2713' };
+      var block = stepBlock(key);
+      return block ? { cls: 'locked', badge: (block.indexOf('Level') === 0 ? 'Lv ' + STEP[key].step.level : '\u{1F512}') } : { cls: 'open', badge: euro(stepPrice(key)) };
+    }
+    function skillDetail(key){
+      var item = key.slice(0, 5) === 'item:' ? key.slice(5) : null, k = item || key, out = '<div class="card sk-detail"><i class="sk-big">' + skillPic(k) + '</i>';
+      if (item){
+        var f = furnitureItem(item), t = shopItem(item), block = stepBlock(item), n = itemCount(item);
+        out += '<h4>' + itemName(item) + '</h4><p class="muted small">' + (f ? f.text : t.text) + '</p>' +
+          '<div class="row"><span>Price</span><b>' + euro(itemPrice(item)) + '</b></div>' +
+          (f ? '<div class="row"><span>You have</span><b>' + n + ' of ' + FURNITURE_MAX + '</b></div>' : '') +
+          (block ? '<p class="sk-why">' + ICON.lock + 'Needs ' + stepName(NEEDS_LOOK[item]) + '</p>'
+           : f ? (n >= FURNITURE_MAX ? '<p class="ok">You have enough of these.</p>' : '<button class="primary" data-do="furniture:' + item + '"' + (state.money < f.price ? ' disabled' : '') + '>Buy and place it</button>')
+           : n ? '<p class="ok">\u2713 In the restaurant</p>' : '<button class="primary" data-do="purchase:' + item + '"' + (state.money < t.price ? ' disabled' : '') + '>Buy</button>');
+      } else {
+        var s = STEP[key], st = s.step, thing = shopItem(key), owned = has(key), why = owned ? null : stepBlock(key);
+        out += '<h4>' + stepName(key) + '</h4><p class="muted small">' + (st.text || (thing && thing.text) || '') + '</p>' +
+          '<div class="row"><span>Tree</span><b>' + s.tree.name + '</b></div>' +
+          '<div class="row"><span>Level needed</span><b' + (level() < st.level ? ' class="warn"' : '') + '>' + st.level + '</b></div>' +
+          (st.needs || s.tree.steps.indexOf(st) > 0 ? '<div class="row"><span>After</span><b>' + stepName(st.needs || s.tree.steps[s.tree.steps.indexOf(st) - 1].key) + '</b></div>' : '') +
+          (stepPrice(key) ? '<div class="row"><span>Costs</span><b>' + euro(stepPrice(key)) + '</b></div>' : '') +
+          (owned ? '<p class="ok" style="margin-top:8px">\u2713 ' + (stepPrice(key) ? 'Learned' : 'Where you start') + '</p>'
+           : why ? '<p class="sk-why">' + ICON.lock + why + '</p>'
+           : '<button class="primary" data-do="' + (thing ? 'purchase:' : 'learn:') + key + '"' + (state.money < stepPrice(key) ? ' disabled' : '') + '>' + (thing && thing.cat === 'staff' ? 'Hire' : thing ? 'Buy' : 'Learn') + ' \u00b7 ' + euro(stepPrice(key)) + '</button>');
+      }
+      return out + (pc.said ? '<p class="' + pc.said[1] + '" style="margin-top:6px">' + pc.said[0] + '</p>' : '') + '</div>';
+    }
+    // dragging the board, zooming it (kept while the page is drawn again)
+    function skPlace(){
+      var b = pcScreen.querySelector('.sk-board'); if (!b) return;
+      var P = pc.skPan || (pc.skPan = { x: -10, y: -6, s: 0.72 });
+      b.style.transform = 'translate(' + P.x.toFixed(1) + 'px,' + P.y.toFixed(1) + 'px) scale(' + P.s.toFixed(3) + ')';
+    }
+    var skDrag = null;
+    pcEl.addEventListener('mousedown', function(e){
+      if (!pc || pc.page !== 'skills' || e.button !== 0) return;
+      var v = e.target.closest && e.target.closest('[data-skview]'); if (!v || (e.target.closest && e.target.closest('[data-do]'))) return;
+      var P = pc.skPan || (pc.skPan = { x: -10, y: -6, s: 0.72 });
+      skDrag = { x: e.clientX, y: e.clientY, px: P.x, py: P.y }; v.classList.add('drag'); e.preventDefault();
+    }, true);
+    window.addEventListener('mousemove', function(e){
+      if (!skDrag || !pc || !pc.skPan) return;
+      pc.skPan.x = skDrag.px + (e.clientX - skDrag.x); pc.skPan.y = skDrag.py + (e.clientY - skDrag.y); skPlace();
+    });
+    window.addEventListener('mouseup', function(){ if (!skDrag) return; skDrag = null; var v = pcScreen.querySelector('[data-skview]'); if (v) v.classList.remove('drag'); });
+    pcEl.addEventListener('wheel', function(e){
+      if (!pc || pc.page !== 'skills') return;
+      var v = e.target.closest && e.target.closest('[data-skview]'); if (!v) return;
+      e.preventDefault();
+      var P = pc.skPan || (pc.skPan = { x: -10, y: -6, s: 0.72 }), r0 = v.getBoundingClientRect(), mx = e.clientX - r0.left, my = e.clientY - r0.top;
+      var s = clamp(P.s * (e.deltaY > 0 ? 0.9 : 1.1), 0.45, 1.4), k = s / P.s;
+      P.x = mx - (mx - P.x) * k; P.y = my - (my - P.y) * k; P.s = s; skPlace();   // (about the mouse)
+    }, { passive: false });
     function drawPC(){
       if (!pc) return;
       var day = state.day, total = priceOf(pc.cart), boxes = parcels();
-      var sig = [pc.page + '/' + (pc.group || '') + '/' + (pc.plot || '') + '/' + (pc.page === 'skills' ? Math.floor(state.xp || 0) : '') + '/' + (pc.tablet ? (state.grime || []).length + (state.trash || []).length + (play.getStains ? play.getStains().length : 0) + '/' + Object.keys(state.items).length : ''), JSON.stringify(pc.cart), pc.said, state.money, JSON.stringify(state.prices) + JSON.stringify(state.offer), GOODS.map(function(k){ return oneDec(stockOf(k)) + '/' + room(k) + '/' + coming(k) + '/' + (state.store[k] || 0); }).join(' '),
+      var sig = [pc.page + '/' + (pc.group || '') + '/' + (pc.plot || '') + '/' + (pc.page === 'skills' ? Math.floor(state.xp || 0) + '/' + (pc.skSel || '') + '/' + state.furniture.length : '') + '/' + (pc.tablet ? (state.grime || []).length + (state.trash || []).length + (play.getStains ? play.getStains().length : 0) + '/' + Object.keys(state.items).length : ''), JSON.stringify(pc.cart), pc.said, state.money, JSON.stringify(state.prices) + JSON.stringify(state.offer), GOODS.map(function(k){ return oneDec(stockOf(k)) + '/' + room(k) + '/' + coming(k) + '/' + (state.store[k] || 0); }).join(' '),
                  state.orders.map(function(o){ return Math.ceil(o.left); }).join(','), boxes.map(function(p){ return p.at + JSON.stringify(p.goods); }).join(','),
                  day.n, day.phase, day.served, day.lost, day.sales, day.tips, day.spent, state.history.length, Object.keys(state.owned).join(','), pc.shopCat, state.furniture.length, state.furniture.filter(function(f){ return f.placed; }).length, state.reviews.length ? state.reviews[state.reviews.length - 1].id : 0].join('|');
       var when = pc.tablet ? clockText() : 'Day ' + day.n + ' · ' + clockText() + ' · ' + (day.phase === 'open' ? 'Open' : day.phase === 'prep' ? 'Closed' : 'Closed for today');
@@ -4693,21 +4806,28 @@
       pc.sig = sig; pc.when = when;
       var html = '', title, sub;
       if (pc.page === 'skills'){
-        title = 'Skills'; sub = 'Learn with experience and money';
+        title = 'Skills'; sub = 'Drag the board with the mouse, the wheel zooms; click a step to see it';
         var lv = level(), xpNow = state.xp || 0, lo = LEVEL_XP[lv - 1] || 0, hi = LEVEL_XP[lv], share = hi ? (xpNow - lo) / (hi - lo) : 1;
         var head = '<div class="card sk-head"><div class="sk-lv">' + lv + '<small>Level</small></div><div style="flex:1"><div class="sk-bar"><i style="width:' + pct(share) + '%"></i></div>' +
           '<p class="muted small">' + (hi ? Math.floor(xpNow) + ' / ' + hi + ' XP \u00b7 cook, serve, clean and build to gain experience' : 'The highest level \u2013 a true master!') + '</p></div></div>';
-        var cols = TREES.map(function(t){
-          var nodes = t.steps.map(function(s){
-            var owned = has(s.key), block = owned ? null : stepBlock(s.key), price = stepPrice(s.key), shop = !!shopItem(s.key);
-            var btn = owned ? '<span class="sk-ok">' + ICON.check + '</span>'
-                    : block ? '<span class="sk-lock">' + ICON.lock + block + '</span>'
-                    : '<button class="primary small-btn" data-do="' + (shop ? 'purchase:' : 'learn:') + s.key + '"' + (state.money < price ? ' disabled' : '') + '>' + (shop && shopItem(s.key).cat === 'staff' ? 'Hire' : 'Learn') + ' \u00b7 ' + euro(price) + '</button>';
-            return '<div class="sk-node' + (owned ? ' own' : block ? ' locked' : ' open') + '"><b>' + stepName(s.key) + '</b>' + btn + '</div>';
-          }).join('<i class="sk-link"></i>');
-          return '<div class="card sk-tree"><h4>' + ICON[t.icon] + t.name + '<small>' + t.sub + '</small></h4>' + nodes + '</div>';
-        }).join('');
-        html = '<div class="col" style="flex:1">' + head + (pc.said ? '<p class="' + pc.said[1] + '">' + pc.said[0] + '</p>' : '') + '<div class="sk-trees">' + cols + '</div></div>';
+        var CW = 118, RH = 150, PAD = 40, x0 = PAD, nodes = '', lines = '', titles = '', boardW = 0, boardH = 0;
+        TREES.forEach(function(t){
+          var lay = BOARD[t.key], cols = Math.max.apply(null, lay.map(function(n){ return n[1]; })) + 1, w = cols * CW;
+          titles += '<div class="sk-title" style="left:' + x0 + 'px;width:' + w + 'px">' + ICON[t.icon] + '<b>' + t.name + '</b><small>' + t.sub + '</small></div>';
+          var at = {};
+          lay.forEach(function(n){ at[n[0]] = { x: x0 + n[1] * CW + CW / 2, y: 92 + n[2] * RH + 44 }; });
+          lay.forEach(function(n){
+            var p = at[n[0]], key = n[0], item = key.slice(0, 5) === 'item:' ? key.slice(5) : null, st = skillState(item ? null : key, item);
+            if (n[3]){ var q = at[n[3]]; lines += '<path d="M' + q.x + ' ' + (q.y + 40) + ' C' + q.x + ' ' + (q.y + 80) + ' ' + p.x + ' ' + (p.y - 80) + ' ' + p.x + ' ' + (p.y - 40) + '" class="' + (st.cls === 'own' || st.cls === 'item own' ? 'own' : st.cls.indexOf('open') >= 0 ? 'open' : '') + '"/>'; }
+            nodes += '<div class="sk-n ' + st.cls + (pc.skSel === key ? ' sel' : '') + (item ? ' leaf' : '') + '" data-do="sknode:' + key + '" style="left:' + (p.x - 52) + 'px;top:' + (p.y - 44) + 'px">' +
+              '<i class="sk-pic">' + skillPic(item || key) + '</i><b>' + (item ? itemName(item) : stepName(key)) + '</b>' + (st.badge ? '<span class="sk-badge">' + st.badge + '</span>' : '') + '</div>';
+            boardH = Math.max(boardH, p.y + 90);
+          });
+          x0 += w + 70; boardW = x0;
+        });
+        var board = '<div class="sk-view" data-skview><div class="sk-board" style="width:' + boardW + 'px;height:' + boardH + 'px">' +
+          '<svg class="sk-lines" width="' + boardW + '" height="' + boardH + '">' + lines + '</svg>' + titles + nodes + '</div></div>';
+        html = '<div class="col" style="flex:1;overflow:hidden">' + board + '</div><div class="col" style="width:250px;flex:none">' + head + skillDetail(pc.skSel || 'amb2') + '</div>';
       } else if (pc.page === 'build'){
         title = 'Build'; sub = 'Choose a place on the plan, then what to build there';
         var sel = PLOTS.filter(function(p){ return p.key === pc.plot; })[0] || PLOTS[0], SX = 18, OX = 16.5, OZ = 17;   // (the plan: metres to pixels)
@@ -4913,6 +5033,7 @@
           '<span class="chip till"><i></i>' + signed(state.money) + '</span>') +
         '</div><div class="page">' + html + '</div></div>';
       if (samePage) [].forEach.call(pcScreen.querySelectorAll('.col'), function(c, i){ if (scrolled[i]) c.scrollTop = scrolled[i]; });
+      if (pc.page === 'skills') skPlace();
     }
     // a button on the screen: 'plus:potato', 'minus:potato', 'buy', 'page:accounts', 'close'
     function pcDo(cmd){
@@ -4921,6 +5042,7 @@
       pc.said = null;
       if (p[0] === 'plus'){ if (GOOD[k] && pc.cart[k] < room(k)) pc.cart[k]++; }
       else if (p[0] === 'minus'){ if (GOOD[k] && pc.cart[k] > 0) pc.cart[k]--; }
+      else if (p[0] === 'sknode'){ pc.skSel = p.slice(1).join(':'); }
       else if (p[0] === 'plot'){ if (PLOTS.some(function(x){ return x.key === k; })) pc.plot = k; }
       else if (p[0] === 'learn'){ if (act('learn', k)){ pc.said = [stepName(k) + ' \u2013 learned!', 'ok']; saveNow(false); } else pc.said = ['This is not possible.', 'warn']; }
       else if (p[0] === 'page'){
@@ -5247,7 +5369,7 @@
       if (!pack || pack.at === 'hand' || !(pack.left > 0) || carried() || hold || pc || ctx.isMoving()){ stopTiling(); return; }
       var lw = lookedAt('wall'); if (!lw || lw.id !== T0.p.id) return;   // (looked away: it waits)
       T0.t += dt;
-      var tileTime = RS.tileTime / craftSpeed(), rows = Math.min(TILE_ROWS, Math.floor(T0.t / tileTime * TILE_ROWS)), p = T0.p;
+      var tileTime = RS.tileTime / craftSpeed('tile'), rows = Math.min(TILE_ROWS, Math.floor(T0.t / tileTime * TILE_ROWS)), p = T0.p;
       if (rows !== T0.rows){
         T0.rows = rows; knockSound(0.25);
         var y0 = p.y0 || 0, h = (ctx.wallHeight - y0) / TILE_ROWS;
@@ -5271,7 +5393,7 @@
         var g = aimGrime();
         if (!it || it.kind !== 'rag' || !g || g.id !== scrub.id) scrub = null;
         else {
-          if (act('scrub', { id: g.id, amount: Math.min(1, dt * craftSpeed() / RS.scrubTime) })){ scrubT -= dt; if (scrubT <= 0){ scrubT = 0.45; brushSound(0.5); heard('scrub'); } }
+          if (act('scrub', { id: g.id, amount: Math.min(1, dt * craftSpeed('scrub') / RS.scrubTime) })){ scrubT -= dt; if (scrubT <= 0){ scrubT = 0.45; brushSound(0.5); heard('scrub'); } }
           if (!state.grime.some(function(x){ return x.id === scrub.id; })){ scrub = null; dingSound(0.35); heard('clean'); }
         }
       }
