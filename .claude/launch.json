@@ -6,6 +6,12 @@
       "runtimeExecutable": "py",
       "runtimeArgs": ["-m", "http.server", "8080", "--directory", "C:\\Users\\marij\\HotPotGo"],
       "port": 8080
+    },
+    {
+      "name": "website",
+      "runtimeExecutable": "py",
+      "runtimeArgs": ["-m", "http.server", "8091", "--directory", "C:\\Users\\marij\\HotPotGo\\site"],
+      "port": 8091
     }
   ]
 }
