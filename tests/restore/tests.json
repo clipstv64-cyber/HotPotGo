@@ -5,9 +5,9 @@
   "body": "need('debugRestore'); RUN(0.2); var s=R.debugRestore(); var wOk=Object.keys(s.windows).every(function(k){return s.windows[k]>=0.5;}); res(ID, s.restored && s.wallGrime===8 && s.floorGrime>=4 && s.trash>=9 && wOk, s);"
  },
  {
-  "id": "RS-1.1 Tab öffnet das Tablet (Shop), Anzeige unten rechts verschwindet",
+  "id": "RS-1.1 Tab öffnet das Tablet (Übersicht), Anzeige unten rechts verschwindet",
   "view": "__hotpotView(-3,0,0,0)",
-  "body": "RUN(0.1); var h0=R.debugTablet(); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); RUN(0.05); var h1=R.debugTablet(); res(ID, h0.hud && /Tab/.test(h0.hudText) && h1.open && h1.tablet && h1.page==='shop' && !h1.hud, {vorher:h0, offen:h1});"
+  "body": "RUN(0.1); var h0=R.debugTablet(); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); RUN(0.05); var h1=R.debugTablet(); res(ID, h0.hud && /Tab/.test(h0.hudText) && h1.open && h1.tablet && h1.page==='overview' && !h1.hud, {vorher:h0, offen:h1});"
  },
  {
   "id": "RS-1.2 Tab schließt das Tablet wieder",

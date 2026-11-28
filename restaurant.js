@@ -1086,6 +1086,65 @@
       '.hp-pc.on{opacity:1;visibility:visible}' +
       '.hp-pc.tablet .case{padding:20px;border-radius:30px;background:#18191c;box-shadow:0 30px 90px rgba(0,0,0,.65),0 0 0 2px #2c2f35,inset 0 0 0 1px #000;margin-bottom:0}' +
       '.hp-pc.tablet .case:before,.hp-pc.tablet .case:after{display:none}' +
+      // ---- the tablet: blue-grey, rounded cream cards, blue buttons (its own look; the office computer keeps paper and wood) ----
+      '.hp-pc.tablet .screen{background:linear-gradient(180deg,#6389ad,#5a7ea2);border-radius:14px;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:#2c3a48}' +
+      '.hp-pc.tablet .side{width:212px;padding:16px 0 14px 16px;background:transparent;color:#fff;gap:9px}' +
+      '.hp-pc.tablet .logo{padding:2px 6px 12px 2px;color:#fff;font:800 22px/1.1 "Segoe UI",system-ui,-apple-system,sans-serif;text-shadow:0 2px 3px rgba(20,35,55,.35)}' +
+      '.hp-pc.tablet .logo i{width:42px;height:42px;background:#f7f1e6;color:#4a3626;box-shadow:0 2px 4px rgba(20,35,55,.3)}' +
+      '.hp-pc.tablet .logo i svg{width:28px;height:28px}' +
+      '.hp-pc.tablet .logo small{font:600 12px/1.3 "Segoe UI",system-ui,-apple-system,sans-serif;color:rgba(255,255,255,.72)}' +
+      '.hp-pc.tablet .nav{margin-right:14px;padding:9px 14px;gap:12px;border-radius:12px;background:#3f5f80;color:#fff;font:700 16px/1.2 "Segoe UI",system-ui,-apple-system,sans-serif;box-shadow:0 2px 0 rgba(20,35,55,.28)}' +
+      '.hp-pc.tablet .nav svg{width:22px;height:22px;stroke-width:2.2}' +
+      '.hp-pc.tablet .nav:hover{background:#4a6d91}' +
+      '.hp-pc.tablet .nav.on{background:#f4eee2;color:#2c3a48;box-shadow:0 3px 8px rgba(20,35,55,.3)}' +
+      '.hp-pc.tablet .nav.out{background:rgba(63,95,128,.55)}' +
+      '.hp-pc.tablet kbd{background:rgba(255,255,255,.22)}.hp-pc.tablet .nav.on kbd{background:rgba(44,58,72,.12)}' +
+      '.hp-pc.tablet .top{height:66px;padding:0 20px 0 6px;border-bottom:1px solid rgba(255,255,255,.28);margin-bottom:12px}' +
+      '.hp-pc.tablet .top h2{font:800 26px/1.1 "Segoe UI",system-ui,-apple-system,sans-serif;color:#fff;text-shadow:0 2px 3px rgba(20,35,55,.3)}' +
+      '.hp-pc.tablet .top h2 small{font:600 13px/1.3 "Segoe UI",system-ui,-apple-system,sans-serif;color:rgba(255,255,255,.75)}' +
+      '.hp-pc.tablet .chip{gap:8px;padding:8px 14px;border-radius:12px;background:#34506e;font:700 15px/1.1 "Segoe UI",system-ui,-apple-system,sans-serif;box-shadow:0 2px 4px rgba(20,35,55,.25)}' +
+      '.hp-pc.tablet .chip svg{width:19px;height:19px}.hp-pc.tablet .chip .star{color:#f6c343;fill:#f6c343}' +
+      '.hp-pc.tablet .chip.till i{width:22px;height:15px;border-radius:3px;background:linear-gradient(135deg,#9bd36f,#5c9b3c);box-shadow:inset 0 0 0 2px rgba(40,80,20,.4)}' +
+      '.hp-pc.tablet .page{padding:2px 20px 18px 6px}' +
+      '.hp-pc.tablet .col{scrollbar-color:rgba(255,255,255,.5) transparent}.hp-pc.tablet .col::-webkit-scrollbar-thumb{background:rgba(255,255,255,.45)}' +
+      '.hp-pc.tablet .card{background:#f4eee2;border-radius:14px;box-shadow:0 3px 10px rgba(20,35,55,.25);padding:12px 16px;transform:none!important}' +
+      '.hp-pc.tablet .card:before{display:none}' +
+      '.hp-pc.tablet h4{border-bottom:1px solid rgba(44,58,72,.14);font:800 18px/1.2 "Segoe UI",system-ui,-apple-system,sans-serif;color:#2c3a48}' +
+      '.hp-pc.tablet .muted,.hp-pc.tablet .price,.hp-pc.tablet .what small,.hp-pc.tablet .row.after,.hp-pc.tablet th{color:#6c7987}' +
+      '.hp-pc.tablet .price,.hp-pc.tablet .what small,.hp-pc.tablet th{font-style:normal}' +
+      '.hp-pc.tablet .what b{font-size:18px;font-weight:800}.hp-pc.tablet .pic{background:#e7dfcd}' +
+      '.hp-pc.tablet .row{border-bottom:1px solid rgba(44,58,72,.12)}.hp-pc.tablet .row.total{border-top:2px solid #2c3a48}' +
+      '.hp-pc.tablet .primary{border:none;border-radius:10px;background:#3f5f80;color:#fff;font:700 16px/1.2 "Segoe UI",system-ui,-apple-system,sans-serif;box-shadow:0 2px 0 rgba(20,35,55,.25)}' +
+      '.hp-pc.tablet .primary:hover{background:#4a6d91}' +
+      '.hp-pc.tablet .primary:disabled{background:transparent;border:2px dashed rgba(44,58,72,.3);color:rgba(44,58,72,.45);box-shadow:none}' +
+      '.hp-pc.tablet .qty button{border-color:#3f5f80;color:#3f5f80;background:#f4eee2;font:700 18px/1 "Segoe UI",system-ui,-apple-system,sans-serif}.hp-pc.tablet .qty button:hover{background:#3f5f80;color:#fff}' +
+      '.hp-pc.tablet .cat{border-radius:10px;background:rgba(255,255,255,.2);color:#fff;font:700 14px/1.2 "Segoe UI",system-ui,-apple-system,sans-serif}.hp-pc.tablet .cat.on{background:#f4eee2;color:#2c3a48}' +
+      '.hp-pc.tablet .tag,.hp-pc.tablet .staff-act button{font-family:"Segoe UI",system-ui,-apple-system,sans-serif}' +
+      '.hp-pc.tablet .stars{color:#f0b429}.hp-pc.tablet .stars i{color:rgba(44,58,72,.2)}' +
+      // the overview
+      '.hp-pc .ov{flex:1;min-width:0;display:grid;grid-template-columns:1.55fr 1fr;grid-template-rows:auto 1fr;gap:16px}' +
+      '.hp-pc .ov .card{display:flex;flex-direction:column;min-height:0}' +
+      '.hp-pc .ov-stats{flex:1;display:flex;align-items:center}' +
+      '.hp-pc .ov-stat{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 0}' +
+      '.hp-pc .ov-stat+.ov-stat{border-left:2px solid rgba(44,58,72,.12)}' +
+      '.hp-pc .ov-stat svg{width:40px;height:40px;stroke-width:1.8}' +
+      '.hp-pc .ov-stat span{font:700 15px/1.2 "Segoe UI",system-ui,-apple-system,sans-serif;color:#4a5866}' +
+      '.hp-pc .ov-stat b{font:800 32px/1.1 "Segoe UI",system-ui,-apple-system,sans-serif;color:#2c3a48;font-variant-numeric:lining-nums}' +
+      '.hp-pc .ov-rate{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}' +
+      '.hp-pc .ov-rate .score{display:flex;align-items:center;gap:12px;font:800 50px/1 "Segoe UI",system-ui,-apple-system,sans-serif;color:#2c3a48}' +
+      '.hp-pc .ov-rate .score svg{width:56px;height:56px;color:#f0b429;fill:#f6c343;stroke:#c98a12;stroke-width:1.5}' +
+      '.hp-pc .ov-rate .stars{font-size:30px;letter-spacing:3px}' +
+      '.hp-pc .todo{display:flex;align-items:center;gap:14px;width:100%;padding:9px 2px;border-bottom:1px solid rgba(44,58,72,.12);background:none;color:#2c3a48;font:600 16px/1.25 "Segoe UI",system-ui,-apple-system,sans-serif;text-align:left}' +
+      '.hp-pc .todo:last-child{border-bottom:none}.hp-pc button.todo:hover{background:rgba(63,95,128,.08)}' +
+      '.hp-pc .todo i{width:22px;height:22px;flex:none;border:2.5px solid #4a5866;border-radius:5px;box-sizing:border-box;display:flex;align-items:center;justify-content:center}' +
+      '.hp-pc .todo.done{color:#6c7987}.hp-pc .todo.done i{border-color:#3f8a2c;background:#3f8a2c}.hp-pc .todo.done i:after{content:"";width:6px;height:11px;margin-top:-3px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}' +
+      '.hp-pc .todo em{margin-left:auto;font-style:normal;font-size:13px;color:#3f5f80;font-weight:700}' +
+      '.hp-pc .ov-pic{padding:0;overflow:hidden;position:relative;background:radial-gradient(circle at 50% 70%,#8a4a22,#3b1f10 75%)!important}' +
+      '.hp-pc .ov-pic img{position:absolute;left:50%;top:56%;width:82%;transform:translate(-50%,-50%);filter:drop-shadow(0 8px 10px rgba(0,0,0,.5))}' +
+      '.hp-pc .ov-pic .steam{position:absolute;left:50%;top:18%;width:60%;height:40%;transform:translateX(-50%);pointer-events:none}' +
+      '.hp-pc .ov-pic .steam i{position:absolute;bottom:0;width:26%;height:70%;border-radius:50%;background:radial-gradient(ellipse at 50% 60%,rgba(255,250,240,.55),rgba(255,250,240,0) 70%);animation:hpSteam 3.2s ease-in infinite}' +
+      '.hp-pc .ov-pic .steam i:nth-child(1){left:12%;animation-delay:0s}.hp-pc .ov-pic .steam i:nth-child(2){left:40%;animation-delay:1.1s}.hp-pc .ov-pic .steam i:nth-child(3){left:66%;animation-delay:2.1s}' +
+      '@keyframes hpSteam{0%{transform:translateY(30%) scale(.6);opacity:0}30%{opacity:.9}100%{transform:translateY(-70%) scale(1.4);opacity:0}}' +
       '.hp-tab{position:fixed;right:16px;bottom:14px;display:flex;align-items:center;gap:7px;padding:6px 10px 6px 8px;border-radius:12px;background:rgba(20,16,12,.55);color:rgba(255,255,255,.9);font:600 12.5px/1 system-ui,"Segoe UI",sans-serif;pointer-events:none;user-select:none;z-index:14;backdrop-filter:blur(2px);transition:opacity .2s}' +
       '.hp-tab i{display:block;width:16px;height:21px;border:2px solid rgba(255,255,255,.85);border-radius:4px;box-sizing:border-box;position:relative}' +
       '.hp-tab i:after{content:"";position:absolute;left:50%;bottom:1px;width:3px;height:3px;margin-left:-1.5px;border-radius:50%;background:rgba(255,255,255,.85)}' +
@@ -4478,7 +4537,21 @@
     function minSec(t){ t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + (t % 60 < 10 ? '0' : '') + (t % 60); }
     function oneDec(x){ return Math.round(x * 10) / 10; }
     var ICON = {
-      pot: '<svg viewBox="0 0 24 24"><path d="M4 11h16v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M2 11h20M9 8c0-1.6 1.4-1.6 1.4-3.2M13.6 8c0-1.6 1.4-1.6 1.4-3.2"/></svg>'
+      pot: '<svg viewBox="0 0 24 24"><path d="M4 11h16v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M2 11h20M9 8c0-1.6 1.4-1.6 1.4-3.2M13.6 8c0-1.6 1.4-1.6 1.4-3.2"/></svg>',
+      hat: '<svg viewBox="0 0 24 24"><path d="M7 14a4 4 0 0 1-.6-7.9A5 5 0 0 1 12 3a5 5 0 0 1 5.6 3.1A4 4 0 0 1 17 14"/><path d="M7 14v6h10v-6M7 17h10"/></svg>',
+      overview: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+      supplies: '<svg viewBox="0 0 24 24"><path d="M4 10h16l-1.6 9.2a1 1 0 0 1-1 .8H6.6a1 1 0 0 1-1-.8z"/><path d="M8 10l4-6 4 6M9 14v3M12 14v3M15 14v3"/></svg>',
+      equip: '<svg viewBox="0 0 24 24"><path d="M14 3.5l6.5 6.5-3 3L11 6.5z"/><path d="M12.5 8L4 16.5 7.5 20 16 11.5"/></svg>',
+      staff: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6.2 6-6.2s6 2.6 6 6.2"/><circle cx="17" cy="9" r="2.5"/><path d="M15.6 14.1c3 .1 5.4 2.3 5.4 5.9"/></svg>',
+      reviews: '<svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.8-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.8z"/></svg>',
+      design: '<svg viewBox="0 0 24 24"><rect x="3.5" y="3" width="13" height="6" rx="1.5"/><path d="M16.5 6h3.5v5.5h-8V14"/><rect x="10.5" y="14" width="3" height="7" rx="1"/></svg>',
+      accounts: '<svg viewBox="0 0 24 24"><path d="M5 20v-6M10 20V9M15 20v-9M20 20V5" stroke-width="3.2"/></svg>',
+      menu: '<svg viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5V4.5M9 7.5h6M9 11h6"/></svg>',
+      close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+      coins: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v4c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8V6M5 10v4c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-4M5 14v4c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-4"/></svg>',
+      bowl: '<svg viewBox="0 0 24 24"><path d="M3 12h18a9 6.5 0 0 1-18 0z"/><path d="M8.5 9c0-1.6 1.2-1.6 1.2-3.2M12 9c0-1.6 1.2-1.6 1.2-3.2M15.5 9c0-1.6 1.2-1.6 1.2-3.2"/></svg>',
+      clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>',
+      star: '<svg viewBox="0 0 24 24" class="star"><path d="M12 3l2.7 5.6 6.1.8-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.8z"/></svg>'
     };
     function pct(x){ return Math.round(clamp(x) * 100); }
     // one little box for each place in the kitchen: filled = there, dashed = on its way, empty = room
@@ -4488,21 +4561,56 @@
       return h;
     }
     // the screen follows the state: drawn again whenever something on it has changed
+    // the tablet's buttons, in order: [what it shows, its name]; Equipment, Staff and Design are parts of the shop
+    var TABLET_NAV = [['overview', 'Overview'], ['supplies', 'Order'], ['equip', 'Equipment'], ['staff', 'Staff'], ['reviews', 'Reviews'], ['design', 'Design'], ['accounts', 'Finances'], ['menu', 'Menu']];
+    var SHOP_GROUPS = { equip: ['kitchen', 'room', 'furniture', 'expand', 'recipes'], staff: ['staff'], design: ['walls', 'tiles', 'floors'] };
+    // what is worth doing next (the overview's list): [text, the page that helps (or null), done]
+    function todoList(){
+      var out = [], day = state.day;
+      if (day.phase === 'prep') out.push(['Open the restaurant (the front door)', null, false]);
+      var low = GOODS.filter(function(k){ return (k !== 'sausage' || known('sausage')) && stockOf(k) + coming(k) < Math.min(3, holds(k)); });
+      out.push(low.length ? ['Order ' + low.map(function(k){ return GOOD[k].name.toLowerCase(); }).join(', '), 'supplies', false] : ['Enough ingredients in stock', 'supplies', true]);
+      var dirty = Object.keys(state.items).filter(function(id){ return state.items[id].kind === 'dirty'; }).length;
+      if (dirty) out.push(['Wash ' + dirty + (dirty === 1 ? ' dirty bowl' : ' dirty bowls'), null, false]);
+      var mess = (state.grime || []).length + (state.trash || []).length + (play.getStains ? play.getStains().length : 0);
+      if (mess >= 3) out.push(['Clean up: ' + mess + ' dirty spots and bits of trash', state.owned.cleaner ? null : 'staff', false]);
+      if (!state.owned.waiter && shopItem('waiter') && state.money >= shopItem('waiter').price) out.push(['Hire a waiter', 'staff', false]);
+      var up = SHOP.filter(function(t){ return t.cat === 'kitchen' && !state.owned[t.key] && state.money >= t.price; })[0];
+      if (up) out.push(['Upgrade the kitchen: ' + up.name.toLowerCase(), 'equip', false]);
+      if (out.filter(function(t){ return !t[2]; }).length === 0) out.push(['Everything is in order \u2013 well cooked!', null, true]);
+      return out.slice(0, 4);
+    }
     function drawPC(){
       if (!pc) return;
       var day = state.day, total = priceOf(pc.cart), boxes = parcels();
-      var sig = [pc.page, JSON.stringify(pc.cart), pc.said, state.money, JSON.stringify(state.prices) + JSON.stringify(state.offer), GOODS.map(function(k){ return oneDec(stockOf(k)) + '/' + room(k) + '/' + coming(k) + '/' + (state.store[k] || 0); }).join(' '),
+      var sig = [pc.page + '/' + (pc.group || '') + '/' + (pc.tablet ? (state.grime || []).length + (state.trash || []).length + (play.getStains ? play.getStains().length : 0) + '/' + Object.keys(state.items).length : ''), JSON.stringify(pc.cart), pc.said, state.money, JSON.stringify(state.prices) + JSON.stringify(state.offer), GOODS.map(function(k){ return oneDec(stockOf(k)) + '/' + room(k) + '/' + coming(k) + '/' + (state.store[k] || 0); }).join(' '),
                  state.orders.map(function(o){ return Math.ceil(o.left); }).join(','), boxes.map(function(p){ return p.at + JSON.stringify(p.goods); }).join(','),
                  day.n, day.phase, day.served, day.lost, day.sales, day.tips, day.spent, state.history.length, Object.keys(state.owned).join(','), pc.shopCat, state.furniture.length, state.furniture.filter(function(f){ return f.placed; }).length, state.reviews.length ? state.reviews[state.reviews.length - 1].id : 0].join('|');
-      var when = 'Day ' + day.n + ' · ' + clockText() + ' · ' + (day.phase === 'open' ? 'Open' : day.phase === 'prep' ? 'Closed' : 'Closed for today');
+      var when = pc.tablet ? clockText() : 'Day ' + day.n + ' · ' + clockText() + ' · ' + (day.phase === 'open' ? 'Open' : day.phase === 'prep' ? 'Closed' : 'Closed for today');
       if (sig === pc.sig){   // only the clock has moved on: its text alone is changed, the screen is not built again
         if (when !== pc.when){ pc.when = when; var clockEl = pcScreen.querySelector('.when'); if (clockEl) clockEl.textContent = when; }
         return;
       }
       pc.sig = sig; pc.when = when;
       var html = '', title, sub;
-      if (pc.page === 'supplies'){
-        title = 'Supplies'; sub = 'Order what the kitchen needs';
+      if (pc.page === 'overview'){
+        title = 'Overview'; sub = 'Day ' + day.n + ' \u00b7 ' + (day.phase === 'open' ? 'open' : day.phase === 'prep' ? 'not open yet' : 'closed for today');
+        var stars = state.reviews.length ? reputation() : 0, full = Math.round(stars);
+        var stat = function(icon, color, name, value){ return '<div class="ov-stat"><span style="color:' + color + '">' + ICON[icon] + '</span><span>' + name + '</span><b>' + value + '</b></div>'; };
+        var dayCard = '<div class="card"><h4>Today</h4><div class="ov-stats">' +
+          stat('coins', '#d99a12', 'Takings', euro(day.sales + day.tips)) + stat('staff', '#4a5866', 'Guests', day.served + day.lost) + stat('bowl', '#4a5866', 'Dishes', day.served) + '</div></div>';
+        var rateCard = '<div class="card"><h4>Rating</h4><div class="ov-rate">' + (state.reviews.length ?
+          '<div class="score">' + ICON.star + stars.toFixed(1) + '</div><span class="stars">' + '\u2605\u2605\u2605\u2605\u2605'.slice(0, full) + '<i>' + '\u2605\u2605\u2605\u2605\u2605'.slice(full) + '</i></span>'
+          : '<p class="muted" style="text-align:center">No reviews yet.<br>Serve your first guests!</p>') + '</div></div>';
+        var todo = '<div class="card"><h4>To do</h4>' + todoList().map(function(t){
+          var tag = t[1] && !t[2] ? 'button data-do="page:' + t[1] + '"' : 'div';
+          return '<' + tag + ' class="todo' + (t[2] ? ' done' : '') + '"><i></i>' + t[0] + (t[1] && !t[2] ? '<em>' + TABLET_NAV.filter(function(n){ return n[0] === t[1]; })[0][1] + ' \u203a</em>' : '') + '</' + tag.split(' ')[0] + '>';
+        }).join('') + '</div>';
+        var stew = thumb('stew') || thumb('pot');
+        var picCard = '<div class="card ov-pic">' + (stew ? '<img src="' + stew + '" alt="">' : '') + '<div class="steam"><i></i><i></i><i></i></div></div>';
+        html = '<div class="ov">' + dayCard + rateCard + todo + picCard + '</div>';
+      } else if (pc.page === 'supplies'){
+        title = pc.tablet ? 'Order' : 'Supplies'; sub = 'Order what the kitchen needs';
         var cards = '';
         var shownG = GOODS.filter(function(k){ return k !== 'sausage' || (hasFridge() && known('sausage')) || stockOf(k) + coming(k) > 0; });
         shownG.forEach(function(k){
@@ -4559,9 +4667,15 @@
       } else if (pc.page === 'shop'){
         title = 'Shop'; sub = 'Things for the restaurant';
         var cat = pc.shopCat || 'kitchen', CATS = [['kitchen', 'Kitchen'], ['room', 'Room'], ['furniture', 'Furniture'], ['walls', 'Walls'], ['tiles', 'Tiles'], ['floors', 'Floors'], ['expand', 'Expand'], ['recipes', 'Recipes'], ['staff', 'Staff']];
-        var items = '<div class="cats">' + CATS.map(function(c){ return '<button class="cat' + (c[0] === cat ? ' on' : '') + '" data-do="cat:' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>';
+        if (pc.tablet && SHOP_GROUPS[pc.group]){
+          CATS = CATS.filter(function(c){ return SHOP_GROUPS[pc.group].indexOf(c[0]) >= 0; });
+          if (!CATS.some(function(c){ return c[0] === cat; })) cat = pc.shopCat = CATS[0][0];
+          title = pc.group === 'equip' ? 'Equipment' : pc.group === 'staff' ? 'Staff' : 'Design';
+          sub = pc.group === 'equip' ? 'Kitchen, room, furniture and more' : pc.group === 'staff' ? 'Hire help for the restaurant' : 'Paint, tiles and floors';
+        }
+        var items = (CATS.length > 1 ? '<div class="cats">' + CATS.map(function(c){ return '<button class="cat' + (c[0] === cat ? ' on' : '') + '" data-do="cat:' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' : '');
         function card(picHtml, name, price, text, action){
-          return '<div class="card good">' + '<div class="pic">' + picHtml + '</div>' +
+          return '<div class="card good">' + '<div class="pic">' + picHtml + '</div>' +   // (one thing in the shop)
             '<div class="what"><b>' + name + '</b>' + (price !== null ? '<span class="price">' + euro(price) + '</span>' : '') + '<br><small>' + text + '</small></div>' + action + '</div>';
         }
         function img(k){ var p = /\//.test(k) ? k : thumb(k); return p ? '<img src="' + p + '" alt="">' : ''; }   // (a picture's path, or a model drawn)
@@ -4616,7 +4730,7 @@
         });
         html = '<div class="col" style="width:278px;flex:none">' + sum + '</div><div class="col" style="flex:1">' + said + '</div>';
       } else {
-        title = 'Accounts'; sub = 'Day ' + day.n + ' so far, and the days before';
+        title = pc.tablet ? 'Finances' : 'Accounts'; sub = 'Day ' + day.n + ' so far, and the days before';
         var soFar = day.sales + day.tips - day.spent;
         function line(name, value, cls){ return '<div class="row' + (cls ? ' ' + cls : '') + '"><span>' + name + '</span><b>' + value + '</b></div>'; }
         var days = '';
@@ -4638,16 +4752,28 @@
       var scrolled = [].map.call(pcScreen.querySelectorAll('.col'), function(c){ return c.scrollTop; }), samePage = pc.scrollKey === pc.page + '/' + (pc.shopCat || '');   // (built again: each column stays where it was scrolled to)
       pc.scrollKey = pc.page + '/' + (pc.shopCat || '');
       pcScreen.innerHTML =
-        '<div class="side"><div class="logo"><i>' + ICON.pot + '</i><span>Hot Pot Go<small>' + (pc.tablet ? 'Tablet' : 'Back office') + '</small></span></div>' +
-        '<button class="nav' + (pc.page === 'supplies' ? ' on' : '') + '" data-do="page:supplies">Supplies</button>' +
-        '<button class="nav' + (pc.page === 'accounts' ? ' on' : '') + '" data-do="page:accounts">Accounts</button>' +
-        '<button class="nav' + (pc.page === 'reviews' ? ' on' : '') + '" data-do="page:reviews">Reviews</button>' +
-        '<button class="nav' + (pc.page === 'menu' ? ' on' : '') + '" data-do="page:menu">Menu</button>' +
-        '<button class="nav' + (pc.page === 'shop' ? ' on' : '') + '" data-do="page:shop">Shop</button>' +
-        '<span class="grow"></span><button class="nav out" data-do="close">' + (pc.tablet ? 'Close<kbd>Tab</kbd>' : 'Get up<kbd>E</kbd>') + '</button></div>' +
+        (pc.tablet ?
+          '<div class="side"><div class="logo"><i>' + ICON.hat + '</i><span>Hot Pot Go<small>Tablet</small></span></div>' +
+          TABLET_NAV.map(function(n){ var on = n[0] === pc.page || (pc.page === 'shop' && n[0] === pc.group); return '<button class="nav' + (on ? ' on' : '') + '" data-do="page:' + n[0] + '">' + ICON[n[0]] + n[1] + '</button>'; }).join('') +
+          '<span class="grow"></span><button class="nav out" data-do="close">' + ICON.close + 'Close<kbd>Tab</kbd></button></div>'
+        :
+          '<div class="side"><div class="logo"><i>' + ICON.pot + '</i><span>Hot Pot Go<small>Back office</small></span></div>' +
+          '<button class="nav' + (pc.page === 'overview' ? ' on' : '') + '" data-do="page:overview">Overview</button>' +
+          '<button class="nav' + (pc.page === 'supplies' ? ' on' : '') + '" data-do="page:supplies">Supplies</button>' +
+          '<button class="nav' + (pc.page === 'accounts' ? ' on' : '') + '" data-do="page:accounts">Accounts</button>' +
+          '<button class="nav' + (pc.page === 'reviews' ? ' on' : '') + '" data-do="page:reviews">Reviews</button>' +
+          '<button class="nav' + (pc.page === 'menu' ? ' on' : '') + '" data-do="page:menu">Menu</button>' +
+          '<button class="nav' + (pc.page === 'shop' ? ' on' : '') + '" data-do="page:shop">Shop</button>' +
+          '<span class="grow"></span><button class="nav out" data-do="close">Get up<kbd>E</kbd></button></div>') +
         '<div class="main"><div class="top"><h2>' + title + '<small>' + sub + '</small></h2><span class="grow"></span>' +
-        '<span class="chip' + (day.phase === 'open' ? ' open' : day.phase === 'prep' ? '' : ' late') + '"><i></i><span class="when">' + when + '</span></span>' +
-        '<span class="chip till"><i></i>' + signed(state.money) + '</span></div><div class="page">' + html + '</div></div>';
+        (pc.tablet ?
+          '<span class="chip till"><i></i>' + signed(state.money) + '</span>' +
+          (state.reviews.length ? '<span class="chip">' + ICON.star + reputation().toFixed(1) + '</span>' : '') +
+          '<span class="chip">' + ICON.clock + '<span class="when">' + when + '</span></span>'
+        :
+          '<span class="chip' + (day.phase === 'open' ? ' open' : day.phase === 'prep' ? '' : ' late') + '"><i></i><span class="when">' + when + '</span></span>' +
+          '<span class="chip till"><i></i>' + signed(state.money) + '</span>') +
+        '</div><div class="page">' + html + '</div></div>';
       if (samePage) [].forEach.call(pcScreen.querySelectorAll('.col'), function(c, i){ if (scrolled[i]) c.scrollTop = scrolled[i]; });
     }
     // a button on the screen: 'plus:potato', 'minus:potato', 'buy', 'page:accounts', 'close'
@@ -4657,7 +4783,10 @@
       pc.said = null;
       if (p[0] === 'plus'){ if (GOOD[k] && pc.cart[k] < room(k)) pc.cart[k]++; }
       else if (p[0] === 'minus'){ if (GOOD[k] && pc.cart[k] > 0) pc.cart[k]--; }
-      else if (p[0] === 'page') pc.page = k === 'accounts' || k === 'reviews' || k === 'shop' || k === 'menu' ? k : 'supplies';
+      else if (p[0] === 'page'){
+        if (SHOP_GROUPS[k]){ pc.page = 'shop'; pc.group = k; if (SHOP_GROUPS[k].indexOf(pc.shopCat) < 0) pc.shopCat = SHOP_GROUPS[k][0]; }
+        else { pc.page = k === 'accounts' || k === 'reviews' || k === 'shop' || k === 'menu' || k === 'overview' ? k : 'supplies'; pc.group = null; }
+      }
       else if (p[0] === 'dearer' || p[0] === 'cheaper'){ if (!act('price', { dish: k, price: dishPrice(k) + (p[0] === 'dearer' ? 1 : -1) })) pc.said = ['The price cannot go ' + (p[0] === 'dearer' ? 'higher.' : 'lower.'), 'warn']; else saveNow(false); }
       else if (p[0] === 'offer'){ if (!act('offer', { dish: k, on: p[2] === 'on' })) pc.said = ['At least one dish stays on the menu.', 'warn']; else saveNow(false); }
       else if (p[0] === 'cat') pc.shopCat = k;
@@ -4808,7 +4937,7 @@
       if (pc){ if (pc.tablet) closePC(); return; }
       if (!tabletOk()) return;
       openPC(); if (!pc) return;
-      pc.tablet = true; pc.page = 'shop'; pcEl.classList.add('tablet'); drawPC();
+      pc.tablet = true; pc.page = 'overview'; pc.group = null; pcEl.classList.add('tablet'); drawPC();
       if (sounds) heard('tablet');
     }
     // ---- what is drawn: grime, trash, the bin, the windows ----

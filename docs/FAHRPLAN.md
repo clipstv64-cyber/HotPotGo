@@ -94,6 +94,10 @@ Phase 1 ist vollständig (der Kühlschrank hat seit dem 25.11.2026 eine Aufgabe:
 
 Beim Start erscheint der Titelbildschirm (Bild und Musik „Order Up!“ von der Nutzerin): Continue (der gespeicherte Stand; ohne Spielstand abgedunkelt), New Game (mit Spielstand: erst nachfragen), Settings (Lautstärke für Musik und Geräusche), Quit. Die Titelmusik spielt nur dort und wird beim Losspielen ausgeblendet. Im Pausenmenü (Esc) führt „Save and go to the main menu“ zurück zum Startbildschirm. Der Startbildschirm lebt: das Bild neigt und verschiebt sich leicht mit der Maus und atmet langsam, aus dem Topf steigt Dampf (neigt sich zur Maus), die Laternen flackern, Staub schwebt im Licht und weicht dem Mauszeiger aus, die Knöpfe federn beim Überfahren.
 
+## Tablet im neuen Look (28.11.2026)
+
+Nach dem Bild der Nutzerin: blaugrauer Hintergrund, abgerundete helle Karten, blaue Knöpfe mit Symbolen (Overview, Order, Equipment, Staff, Reviews, Design, Finances, Menu), oben Geld, Sterne und Uhrzeit. Das Tablet öffnet mit der Übersicht: der Tag (Einnahmen, Gäste, Gerichte), die Bewertung, eine To-do-Liste (Restaurant öffnen, Zutaten nachbestellen, Schüsseln spülen, aufräumen, Kellner einstellen, Küche aufrüsten; ein Klick führt zur passenden Seite) und eine dampfende Schüssel. Der Shop ist auf Equipment, Staff und Design verteilt. Der Büro-Computer behält Papier und Holz und hat die Übersicht dazubekommen. Alle Seiten scrollen.
+
 ## Gäste essen sichtbar (28.11.2026)
 
 Wer seine Schüssel hat, isst mit dem Löffel: die rechte Hand schöpft aus der Schüssel, führt den Löffel in einem kleinen Bogen zum Mund (Daumen oben), der Kopf neigt sich ihm entgegen und schaut beim Essen weniger umher; kein Löffel ist ganz wie der andere. Die Hand kommt weich vom Tisch und geht nach dem letzten Löffel zurück. Der Holzofen hat ein Rohr bis zur Decke.
