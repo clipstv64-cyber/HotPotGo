@@ -1,0 +1,4 @@
+# Website (hotpotgo.net) on Netlify: only the site/ folder is published, nothing is built
+[build]
+  publish = "site"
+  command = ""

@@ -1,0 +1,151 @@
+/* Hot Pot Go – website. Warm, worn wood like the tables and shelves in the game. */
+:root {
+  --bg: #24160d;
+  --bg-2: #2f1d11;
+  --wood: #6e3a1b;
+  --wood-light: #9a5a2c;
+  --cream: #f4e6cf;
+  --cream-dim: #d9c4a3;
+  --orange: #e5732c;
+  --line: rgba(244, 230, 207, 0.14);
+  --radius: 14px;
+  --font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
+  --font-head: "Arial Rounded MT Bold", "Segoe UI Black", "Segoe UI", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--cream);
+  font: 17px/1.6 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--cream); }
+h2 {
+  font-family: var(--font-head);
+  font-weight: 900;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  line-height: 1.15;
+  margin: 0 0 0.8em;
+  color: var(--cream);
+}
+h2::after {
+  content: "";
+  display: block;
+  width: 56px; height: 4px;
+  margin-top: 0.4em;
+  background: var(--orange);
+  border-radius: 2px;
+}
+
+/* Hero: the title picture; the card covers the menu buttons painted into it */
+.hero { position: relative; max-width: 1672px; margin: 0 auto; }
+.hero-art { position: relative; }
+.hero-full { width: 100%; }
+.hero-logo { display: none; }
+.hero-card {
+  position: absolute;
+  left: 56%; top: 50.5%; bottom: 9.5%;
+  width: 28%;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: clamp(14px, 1.6vw, 26px);
+  background: linear-gradient(180deg, #3a2111, #28170c);
+  border: 2px solid var(--wood-light);
+  border-radius: var(--radius);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  font-size: clamp(13px, 1.05vw, 18px);
+}
+.hero-card p { margin: 0 0 0.7em; }
+.tagline {
+  font-family: var(--font-head);
+  font-weight: 900;
+  font-size: 1.35em;
+  line-height: 1.2;
+}
+.release { color: var(--cream-dim); margin-bottom: 0 !important; display: flex; align-items: center; gap: 0.5em; flex-wrap: wrap; }
+.badge {
+  display: inline-block;
+  padding: 0.1em 0.55em;
+  background: var(--orange);
+  color: #fff;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.85em;
+}
+
+/* Content */
+main { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+section { padding: clamp(48px, 7vw, 88px) 0; border-bottom: 1px solid var(--line); }
+section:last-child { border-bottom: 0; }
+.about p { max-width: 68ch; font-size: 1.1rem; color: var(--cream-dim); margin: 0; }
+
+.shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.shot {
+  padding: 0; border: 2px solid var(--wood); border-radius: var(--radius);
+  overflow: hidden; background: var(--bg-2); cursor: zoom-in;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.shot:hover, .shot:focus-visible { transform: translateY(-3px); border-color: var(--orange); outline: none; }
+.shot img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+
+.release-info dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 0; }
+.release-info dl > div {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+}
+.release-info dt { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--cream-dim); }
+.release-info dd { margin: 0.2em 0 0; font-family: var(--font-head); font-weight: 900; font-size: 1.25rem; }
+
+footer {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+  max-width: 1100px; margin: 0 auto; padding: 28px 16px 40px;
+  border-top: 1px solid var(--line);
+  color: var(--cream-dim); font-size: 0.95rem;
+}
+footer p { margin: 0; }
+footer nav { display: flex; gap: 20px; }
+
+/* Screenshot viewer */
+.lightbox {
+  position: fixed; inset: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 6, 3, 0.92);
+  padding: 16px;
+}
+.lightbox[hidden] { display: none; }
+.lightbox img { max-width: min(1264px, 100%); max-height: 90vh; border-radius: 8px; }
+.lightbox button {
+  position: absolute; background: none; border: 0; color: var(--cream);
+  font-size: 44px; line-height: 1; cursor: pointer; padding: 8px 14px;
+}
+.lb-close { top: 8px; right: 8px; }
+.lb-prev { left: 4px; top: 50%; transform: translateY(-50%); }
+.lb-next { right: 4px; top: 50%; transform: translateY(-50%); }
+
+/* Phones and narrow windows: logo and text stacked, no painted menu buttons */
+@media (max-width: 760px) {
+  .hero-full { display: none; }
+  .hero-logo { display: block; width: min(420px, 100%); margin: 0 auto; border-radius: 0 0 var(--radius) var(--radius); }
+  .hero-card { position: static; width: auto; margin: 8px 16px 0; font-size: 16px; display: block; }
+  .shots { grid-template-columns: 1fr; }
+  .release-info dl { grid-template-columns: 1fr; }
+}
+
+/* Legal pages */
+.legal { max-width: 760px; margin: 0 auto; padding: 40px 16px 64px; }
+.legal h1 { font-family: var(--font-head); font-weight: 900; font-size: 2rem; margin: 0 0 1em; }
+.legal h2 { font-size: 1.25rem; margin-top: 1.6em; }
+.legal h2::after { display: none; }
+.legal p, .legal li { color: var(--cream-dim); }
+.legal .back { display: inline-block; margin-bottom: 24px; }
+.todo { background: rgba(229, 115, 44, 0.2); border: 1px dashed var(--orange); padding: 0 4px; border-radius: 4px; color: var(--cream); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .shot { transition: none; }
+}
