@@ -1,151 +1,390 @@
-/* Hot Pot Go – website. Warm, worn wood like the tables and shelves in the game. */
+/* Hot Pot Go – website. The page is a walk through the restaurant: the kitchen's tiles, the
+   dining room's 70s wallpaper, the dark wood panelling, the till. Paper things are pinned on top. */
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("fonts/Fraunces.ttf") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
-  --bg: #24160d;
-  --bg-2: #2f1d11;
-  --wood: #6e3a1b;
-  --wood-light: #9a5a2c;
-  --cream: #f4e6cf;
-  --cream-dim: #d9c4a3;
-  --orange: #e5732c;
-  --line: rgba(244, 230, 207, 0.14);
-  --radius: 14px;
-  --font: "Segoe UI", system-ui, -apple-system, Roboto, Helvetica, Arial, sans-serif;
-  --font-head: "Arial Rounded MT Bold", "Segoe UI Black", "Segoe UI", system-ui, sans-serif;
+  --ink: #2b1a10;
+  --ink-soft: #5a4232;
+  --paper: #f6ecd6;
+  --paper-edge: #e3d2ad;
+  --wood: #3e2415;
+  --wood-dark: #24140b;
+  --orange: #c8742c;
+  --mustard: #d9a441;
+  --tomato: #a5432c;
+  --enamel: #2f5a3c;
+  --serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --till: "Courier New", Courier, monospace;
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { background: var(--wood-dark); }
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--cream);
-  font: 17px/1.6 var(--font);
+  color: var(--ink);
+  background: var(--wood-dark);
+  font: 400 1.0625rem/1.65 var(--serif);
+  font-variation-settings: "opsz" 14, "SOFT" 50, "WONK" 0;
   -webkit-font-smoothing: antialiased;
 }
 img { display: block; max-width: 100%; height: auto; }
-a { color: var(--cream); }
-h2 {
-  font-family: var(--font-head);
-  font-weight: 900;
-  font-size: clamp(1.6rem, 3vw, 2.2rem);
-  line-height: 1.15;
-  margin: 0 0 0.8em;
-  color: var(--cream);
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--mustard); outline-offset: 3px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+
+/* Headings: soft, heavy, a bit wonky, like a 70s menu */
+h2, h3, .ticket-head, .recipe-title {
+  font-family: var(--serif);
+  font-weight: 850;
+  font-variation-settings: "opsz" 144, "SOFT" 100, "WONK" 1;
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+  margin: 0;
 }
-h2::after {
+h2 { font-size: clamp(2.3rem, 5.4vw, 4.1rem); }
+
+/* Paper: a slip pinned to the wall */
+.paper {
+  background: var(--paper);
+  box-shadow: 0 1px 0 var(--paper-edge), 0 14px 22px -10px rgba(20, 10, 4, 0.55);
+}
+.pin { position: relative; }
+.pin::before {
   content: "";
-  display: block;
-  width: 56px; height: 4px;
-  margin-top: 0.4em;
-  background: var(--orange);
-  border-radius: 2px;
+  position: absolute; top: 10px; left: 50%;
+  width: 14px; height: 14px; margin-left: -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e9806a, var(--tomato) 60%, #6e2414);
+  box-shadow: 1px 2px 2px rgba(0, 0, 0, 0.4);
 }
 
-/* Hero: the title picture; the card covers the menu buttons painted into it */
-.hero { position: relative; max-width: 1672px; margin: 0 auto; }
-.hero-art { position: relative; }
+/* ---------- Hero: the title picture; an order slip covers the menu buttons painted into it */
+.hero { position: relative; max-width: 1672px; margin: 0 auto; background: var(--wood-dark); }
 .hero-full { width: 100%; }
 .hero-logo { display: none; }
-.hero-card {
+.ticket {
   position: absolute;
-  left: 56%; top: 50.5%; bottom: 9.5%;
-  width: 28%;
+  left: 56%; top: 49%; bottom: 8%; width: 28.5%;
   display: flex; flex-direction: column; justify-content: center;
-  padding: clamp(14px, 1.6vw, 26px);
-  background: linear-gradient(180deg, #3a2111, #28170c);
-  border: 2px solid var(--wood-light);
-  border-radius: var(--radius);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  font-size: clamp(13px, 1.05vw, 18px);
+  padding: clamp(16px, 1.8vw, 32px) clamp(16px, 1.8vw, 30px);
+  font-size: clamp(14px, 1.08vw, 18px);
+  transform: rotate(-2.2deg);
+  background: var(--paper);
+  box-shadow: 0 18px 30px -12px rgba(0, 0, 0, 0.7);
+  animation: drop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.25s both;
 }
-.hero-card p { margin: 0 0 0.7em; }
-.tagline {
-  font-family: var(--font-head);
-  font-weight: 900;
-  font-size: 1.35em;
-  line-height: 1.2;
+.ticket::after {   /* (the torn bottom edge of an order pad) */
+  content: ""; position: absolute; left: 0; right: 0; bottom: -8px; height: 8px;
+  background: linear-gradient(135deg, var(--paper) 50%, transparent 50%) 0 0 / 12px 12px repeat-x,
+              linear-gradient(225deg, var(--paper) 50%, transparent 50%) 0 0 / 12px 12px repeat-x;
 }
-.release { color: var(--cream-dim); margin-bottom: 0 !important; display: flex; align-items: center; gap: 0.5em; flex-wrap: wrap; }
-.badge {
+.ticket p { margin: 0 0 0.8em; }
+.ticket-head { font-size: 1.75em; margin-bottom: 0.45em !important; color: var(--tomato); }
+.ticket-foot {
+  margin: 1.1em 0 0.4em !important;
+  padding-top: 0.8em;
+  border-top: 2px dashed rgba(43, 26, 16, 0.3);
+  font-style: italic;
+  color: var(--ink-soft);
+}
+@keyframes drop {
+  from { opacity: 0; transform: translateY(-28px) rotate(-7deg); }
+  to   { opacity: 1; transform: translateY(0) rotate(-2.2deg); }
+}
+
+/* ---------- Kitchen: white tiles, a recipe on the wall, ingredients on the counter */
+.kitchen {
+  --counter: 92px;   /* (height of the wooden counter along the bottom) */
+  position: relative;
+  background: #e9e1cf url("img/tex/tiles.webp") 0 0 / 230px;
+  padding: clamp(64px, 9vw, 120px) 0 0;
+  border-top: 10px solid var(--wood);
+}
+.kitchen::after {   /* (the counter top, the whole width of the kitchen) */
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: var(--counter);
+  background: url("img/tex/wainscot.webp") 0 0 / 320px, var(--wood);
+  border-top: 12px solid #6b3f22;
+  box-shadow: 0 -6px 14px rgba(40, 20, 5, 0.25), inset 0 10px 16px rgba(0, 0, 0, 0.35);
+}
+.kitchen-grid { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: end; }
+.kitchen-text { padding-bottom: calc(var(--counter) + clamp(40px, 5vw, 70px)); }
+.kitchen h2 { max-width: 9ch; color: var(--ink); text-shadow: 0 2px 0 rgba(255, 255, 255, 0.6); }
+.kitchen-text > p {
+  max-width: 34em; margin: 1.1em 0 2em;
+  font-size: 1.12rem;
+  background: rgba(246, 239, 222, 0.92);
+  padding: 14px 18px;
+  border-radius: 3px;
+}
+.recipe {
+  max-width: 330px;
+  margin-left: 12%;
+  padding: 34px 28px 22px;
+  transform: rotate(1.6deg);
+  background: var(--paper);
+  box-shadow: 0 1px 0 var(--paper-edge), 0 14px 22px -10px rgba(20, 10, 4, 0.55);
+  position: relative;
+}
+.recipe::before {   /* (a strip of tape) */
+  content: ""; position: absolute; top: -12px; left: 50%;
+  width: 92px; height: 26px; margin-left: -46px;
+  background: rgba(232, 216, 170, 0.75);
+  transform: rotate(-3deg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+.recipe-title { font-size: 1.7rem; margin-bottom: 0.5em; }
+.recipe ul { list-style: none; margin: 0; padding: 0; }
+.recipe li { position: relative; padding: 0.28em 0 0.28em 1.9em; border-bottom: 1px solid rgba(43, 26, 16, 0.12); }
+.recipe li::before {   /* (the empty tick boxes from the game's recipe sheet) */
+  content: ""; position: absolute; left: 0; top: 0.62em;
+  width: 0.95em; height: 0.95em;
+  border: 2px solid var(--ink-soft); border-radius: 2px;
+}
+.recipe-note { margin: 0.9em 0 0; font-style: italic; color: var(--ink-soft); }
+
+.counter {
+  position: relative;
+  height: clamp(300px, 32vw, 420px);
+}
+/* (back row stands on the far edge of the counter, front row nearer) */
+.counter img { position: absolute; filter: drop-shadow(0 8px 6px rgba(30, 15, 5, 0.45)); }
+.p-jug    { width: 21%; left: 0;   bottom: calc(var(--counter) - 22px); }
+.p-pot    { width: 44%; left: 20%; bottom: calc(var(--counter) - 20px); }
+.p-spice  { width: 11%; left: 66%; bottom: calc(var(--counter) - 22px); }
+.p-potato { width: 19%; left: 79%; bottom: calc(var(--counter) - 40px); z-index: 2; }
+.p-onion  { width: 14%; left: 8%;  bottom: calc(var(--counter) - 58px); z-index: 2; }
+.p-carrot { width: 25%; left: 53%; bottom: calc(var(--counter) - 66px); z-index: 2; transform: rotate(-12deg); }
+.p-bowl   { width: 24%; left: 26%; bottom: calc(var(--counter) - 70px); z-index: 3; }
+
+/* ---------- Dining room: the 70s wallpaper */
+.dining {
+  background: #b8662a url("img/tex/wallpaper.webp") 0 0 / 340px 275px;
+  padding: clamp(70px, 9vw, 120px) 0 clamp(70px, 9vw, 110px);
+  border-top: 14px solid var(--wood);
+  box-shadow: inset 0 18px 24px -14px rgba(0, 0, 0, 0.6);
+}
+.sign {
+  max-width: 560px;
+  padding: 30px 34px 26px;
+  background: var(--paper);
+  box-shadow: 0 1px 0 var(--paper-edge), 0 16px 26px -10px rgba(20, 10, 4, 0.65);
+  transform: rotate(-0.8deg);
+}
+.sign p { margin: 0.9em 0 0; }
+
+.wall {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 34px 28px;
+  margin: 60px 0 40px;
+  align-items: center;
+}
+.frame {
+  display: block; padding: 12px; border: 0; cursor: zoom-in;
+  background: url("img/tex/wainscot.webp") 0 0 / 220px, var(--wood);
+  box-shadow: inset 0 0 0 2px rgba(255, 220, 170, 0.18), inset 0 0 0 10px rgba(0, 0, 0, 0.18), 0 16px 24px -10px rgba(10, 5, 2, 0.75);
+  transition: transform 0.25s ease;
+}
+.frame img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 3px solid #1b0f07; }
+.frame:hover { transform: rotate(0deg) scale(1.015); }
+.f1 { grid-column: 1 / span 7; transform: rotate(-1.2deg); }
+.f2 { grid-column: 8 / span 5; transform: rotate(1.8deg); margin-top: 50px; }
+.board { grid-column: 1 / span 4; transform: rotate(-2deg); filter: drop-shadow(0 14px 14px rgba(10, 5, 2, 0.6)); }
+.f3 { grid-column: 5 / span 4; transform: rotate(0.9deg); }
+.f4 { grid-column: 9 / span 4; transform: rotate(-1.6deg); margin-top: -30px; }
+
+.notes-title {
   display: inline-block;
-  padding: 0.1em 0.55em;
-  background: var(--orange);
-  color: #fff;
-  border-radius: 6px;
-  font-weight: 700;
-  font-size: 0.85em;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  color: var(--paper);
+  background: var(--wood);
+  padding: 8px 18px 10px;
+  margin: 20px 0 26px;
+  box-shadow: 0 10px 16px -8px rgba(0, 0, 0, 0.6);
 }
-
-/* Content */
-main { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
-section { padding: clamp(48px, 7vw, 88px) 0; border-bottom: 1px solid var(--line); }
-section:last-child { border-bottom: 0; }
-.about p { max-width: 68ch; font-size: 1.1rem; color: var(--cream-dim); margin: 0; }
-
-.shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-.shot {
-  padding: 0; border: 2px solid var(--wood); border-radius: var(--radius);
-  overflow: hidden; background: var(--bg-2); cursor: zoom-in;
-  transition: transform 0.2s ease, border-color 0.2s ease;
+.notes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; align-items: start; }
+.note {
+  padding: 34px 18px 20px;
+  background: var(--paper);
+  box-shadow: 0 1px 0 var(--paper-edge), 0 14px 20px -10px rgba(20, 10, 4, 0.6);
+  font-size: 1.02rem; line-height: 1.45;
+  position: relative;
 }
-.shot:hover, .shot:focus-visible { transform: translateY(-3px); border-color: var(--orange); outline: none; }
-.shot img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
-
-.release-info dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 0; }
-.release-info dl > div {
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 18px 20px;
+.note::before {
+  content: ""; position: absolute; top: 11px; left: 50%;
+  width: 13px; height: 13px; margin-left: -6px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e9806a, var(--tomato) 60%, #6e2414);
+  box-shadow: 1px 2px 2px rgba(0, 0, 0, 0.4);
 }
-.release-info dt { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--cream-dim); }
-.release-info dd { margin: 0.2em 0 0; font-family: var(--font-head); font-weight: 900; font-size: 1.25rem; }
+.note:nth-child(1) { transform: rotate(-2deg); }
+.note:nth-child(2) { transform: rotate(1.5deg); margin-top: 18px; background: #f1e4bf; }
+.note:nth-child(3) { transform: rotate(-0.8deg); margin-top: 6px; }
+.note:nth-child(4) { transform: rotate(2.2deg); margin-top: 24px; background: #efe0c9; }
+.stars { display: block; color: var(--orange); letter-spacing: 0.08em; margin-bottom: 0.4em; font-size: 1.1rem; }
+.stars i { font-style: normal; color: rgba(43, 26, 16, 0.18); }
 
-footer {
+/* ---------- Shop: dark wood panelling, things with price tags */
+.shop {
+  position: relative;
+  background: url("img/tex/wainscot.webp") 0 0 / 360px, var(--wood);
+  color: var(--paper);
+  padding: clamp(150px, 16vw, 210px) 0 clamp(70px, 9vw, 110px);
+  border-top: 10px solid #6b3f22;
+  overflow: hidden;
+}
+.lamp {
+  position: absolute; top: -26px; left: 50%;
+  width: 170px; margin-left: -85px;
+  filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.5));
+}
+.shop::before {   /* (the lamp's light on the wall) */
+  content: ""; position: absolute; top: 60px; left: 50%;
+  width: 900px; height: 700px; margin-left: -450px;
+  background: radial-gradient(ellipse at 50% 0, rgba(255, 214, 140, 0.28), transparent 62%);
+  pointer-events: none;
+}
+.shop .wrap { position: relative; }
+.shop h2 { text-align: center; color: var(--paper); text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+.shop-intro { max-width: 36em; margin: 1em auto 3.2em; text-align: center; font-size: 1.12rem; color: #ead9b9; }
+.goods { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px 40px; }
+.goods li { display: flex; flex-direction: column; align-items: center; }
+.goods img { height: 200px; width: auto; object-fit: contain; filter: drop-shadow(0 14px 10px rgba(0, 0, 0, 0.55)); }
+.tag {
+  position: relative;
+  width: min(270px, 100%);
+  margin-top: 22px;
+  padding: 16px 18px 14px;
+  background: var(--paper); color: var(--ink);
+  border-radius: 4px 4px 4px 4px;
+  box-shadow: 0 12px 18px -10px rgba(0, 0, 0, 0.7);
+}
+.tag::before {   /* (the string the tag hangs from) */
+  content: ""; position: absolute; top: -22px; left: 50%; width: 2px; height: 26px; background: #cdb88f;
+}
+.tag::after {    /* (the hole) */
+  content: ""; position: absolute; top: 6px; left: 50%; width: 8px; height: 8px; margin-left: -3px;
+  border-radius: 50%; background: var(--wood); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.goods li:nth-child(odd) .tag { transform: rotate(-1.8deg); }
+.goods li:nth-child(even) .tag { transform: rotate(1.4deg); }
+.tag b { display: block; font-weight: 800; font-variation-settings: "opsz" 72, "SOFT" 100, "WONK" 1; font-size: 1.3rem; line-height: 1.1; margin-top: 4px; }
+.price { display: block; font-weight: 700; color: var(--tomato); margin: 2px 0 6px; }
+.tag p { margin: 0; font-size: 0.97rem; line-height: 1.45; color: var(--ink-soft); }
+
+/* ---------- The till: a receipt */
+.till {
+  background: #efe3c8 url("img/tex/plaster.webp") 0 0 / 420px;
+  padding: clamp(70px, 9vw, 110px) 0;
+  border-top: 14px solid var(--enamel);
+}
+.till-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 50px; align-items: center; justify-items: center; }
+.register { width: min(360px, 100%); filter: drop-shadow(0 18px 14px rgba(40, 20, 5, 0.35)); }
+.receipt {
+  width: min(380px, 100%);
+  padding: 30px 28px 34px;
+  background: #fbf8ef;
+  font-family: var(--till);
+  font-size: 1rem;
+  box-shadow: 0 16px 24px -12px rgba(40, 20, 5, 0.45);
+  transform: rotate(-1deg);
+  position: relative;
+}
+.receipt::before, .receipt::after {   /* (the zigzag where the till tore the paper off) */
+  content: ""; position: absolute; left: 0; right: 0; height: 8px;
+}
+.receipt::before { top: -8px; background: linear-gradient(45deg, #fbf8ef 50%, transparent 50%) 0 0 / 12px 12px repeat-x, linear-gradient(-45deg, #fbf8ef 50%, transparent 50%) 0 0 / 12px 12px repeat-x; background-position: 0 4px; }
+.receipt::after  { bottom: -8px; background: linear-gradient(135deg, #fbf8ef 50%, transparent 50%) 0 0 / 12px 12px repeat-x, linear-gradient(225deg, #fbf8ef 50%, transparent 50%) 0 0 / 12px 12px repeat-x; }
+.receipt h2 {
+  font-size: clamp(1.9rem, 3.4vw, 2.5rem);
+  padding-bottom: 18px; margin-bottom: 16px;
+  border-bottom: 2px dashed rgba(43, 26, 16, 0.4);
+  color: var(--ink);
+}
+.receipt dl { margin: 0; }
+.receipt dl > div { display: flex; gap: 6px; padding: 5px 0; }
+.receipt dt { white-space: nowrap; }
+.receipt dd { margin: 0 0 0 auto; text-align: right; }
+.receipt dl > div { background: radial-gradient(circle, rgba(43, 26, 16, 0.45) 1px, transparent 1.5px) 0 72% / 8px 8px repeat-x; }
+.receipt dt, .receipt dd { background: #fbf8ef; padding: 0 4px; }
+.receipt dt { padding-left: 0; }
+.receipt dd { padding-right: 0; }
+.receipt-end { margin: 20px 0 0; padding-top: 16px; border-top: 2px dashed rgba(43, 26, 16, 0.4); text-align: center; }
+
+/* ---------- Footer */
+.foot {
   display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
-  max-width: 1100px; margin: 0 auto; padding: 28px 16px 40px;
-  border-top: 1px solid var(--line);
-  color: var(--cream-dim); font-size: 0.95rem;
+  padding: 26px max(20px, calc((100vw - 1120px) / 2 + 20px)) 34px;
+  background: var(--wood-dark);
+  color: #cdb895; font-size: 0.98rem;
 }
-footer p { margin: 0; }
-footer nav { display: flex; gap: 20px; }
+.foot p { margin: 0; }
+.foot nav { display: flex; gap: 22px; }
 
-/* Screenshot viewer */
+/* ---------- Screenshot viewer */
 .lightbox {
   position: fixed; inset: 0; z-index: 10;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(10, 6, 3, 0.92);
+  background: rgba(20, 11, 5, 0.94);
   padding: 16px;
 }
 .lightbox[hidden] { display: none; }
-.lightbox img { max-width: min(1264px, 100%); max-height: 90vh; border-radius: 8px; }
+.lightbox img { max-width: min(1264px, 100%); max-height: 90vh; border: 10px solid var(--wood); }
 .lightbox button {
-  position: absolute; background: none; border: 0; color: var(--cream);
-  font-size: 44px; line-height: 1; cursor: pointer; padding: 8px 14px;
+  position: absolute; background: none; border: 0; color: var(--paper);
+  font-size: 46px; line-height: 1; cursor: pointer; padding: 8px 14px;
 }
 .lb-close { top: 8px; right: 8px; }
 .lb-prev { left: 4px; top: 50%; transform: translateY(-50%); }
 .lb-next { right: 4px; top: 50%; transform: translateY(-50%); }
 
-/* Phones and narrow windows: logo and text stacked, no painted menu buttons */
+/* ---------- Narrow screens */
+@media (max-width: 900px) {
+  .kitchen-grid { grid-template-columns: 1fr; gap: 10px; }
+  .kitchen-text { padding-bottom: 10px; }
+  .recipe { margin-left: 4%; }
+  .counter { height: 78vw; max-height: 420px; }
+  .notes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .goods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .till-grid { grid-template-columns: 1fr; }
+  .register { width: 240px; }
+}
 @media (max-width: 760px) {
   .hero-full { display: none; }
-  .hero-logo { display: block; width: min(420px, 100%); margin: 0 auto; border-radius: 0 0 var(--radius) var(--radius); }
-  .hero-card { position: static; width: auto; margin: 8px 16px 0; font-size: 16px; display: block; }
-  .shots { grid-template-columns: 1fr; }
-  .release-info dl { grid-template-columns: 1fr; }
+  .hero-logo { display: block; width: min(440px, 100%); margin: 0 auto; }
+  .ticket { position: relative; left: auto; top: auto; bottom: auto; width: auto; margin: -10px 20px 0; font-size: 16px; }
+  .wall { grid-template-columns: 1fr; gap: 26px; }
+  .f1, .f2, .board, .f3, .f4 { grid-column: auto; margin-top: 0; }
+  .wall > * { min-width: 0; }
+  .board { width: 100%; max-width: 420px; justify-self: center; }
+  .sign { padding: 24px 22px 20px; }
+}
+@media (max-width: 560px) {
+  .notes, .goods { grid-template-columns: 1fr; }
+  .note { margin-top: 0 !important; }
 }
 
-/* Legal pages */
-.legal { max-width: 760px; margin: 0 auto; padding: 40px 16px 64px; }
-.legal h1 { font-family: var(--font-head); font-weight: 900; font-size: 2rem; margin: 0 0 1em; }
-.legal h2 { font-size: 1.25rem; margin-top: 1.6em; }
-.legal h2::after { display: none; }
-.legal p, .legal li { color: var(--cream-dim); }
+/* ---------- Legal pages */
+.legal { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; color: var(--paper); }
+.legal h1 { font-family: var(--serif); font-weight: 850; font-variation-settings: "opsz" 144, "SOFT" 100, "WONK" 1; font-size: 2.4rem; margin: 0 0 0.8em; }
+.legal h2 { font-size: 1.3rem; margin-top: 1.6em; margin-bottom: 0.4em; }
+.legal p, .legal li { color: #e6d6b8; }
 .legal .back { display: inline-block; margin-bottom: 24px; }
-.todo { background: rgba(229, 115, 44, 0.2); border: 1px dashed var(--orange); padding: 0 4px; border-radius: 4px; color: var(--cream); }
+.legal + footer, body > footer:not(.foot) {
+  display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  max-width: 760px; margin: 0 auto; padding: 24px 20px 36px; color: #cdb895;
+}
+body > footer:not(.foot) p { margin: 0; }
+body > footer:not(.foot) nav { display: flex; gap: 20px; }
+.todo { background: rgba(200, 116, 44, 0.25); border: 1px dashed var(--orange); padding: 0 4px; border-radius: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .shot { transition: none; }
+  .ticket { animation: none; }
+  .frame { transition: none; }
 }

@@ -4,7 +4,7 @@
   if (year) year.textContent = new Date().getFullYear();
 
   var box = document.getElementById('lightbox');
-  var shots = Array.prototype.slice.call(document.querySelectorAll('.shot img'));
+  var shots = Array.prototype.slice.call(document.querySelectorAll('.frame img'));
   if (!box || !shots.length) return;
   var big = box.querySelector('img');
   var current = 0, opener = null;

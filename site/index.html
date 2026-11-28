@@ -12,51 +12,117 @@
   <meta property="og:type" content="website">
   <link rel="canonical" href="https://hotpotgo.net/">
   <link rel="icon" href="img/icon.png">
+  <link rel="preload" href="fonts/Fraunces.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <header class="hero">
-    <div class="hero-art">
-      <img class="hero-full" src="img/hero.webp" alt="The grumpy chef with crossed arms in his kitchen, next to the Hot Pot Go logo" width="1672" height="941">
-      <img class="hero-logo" src="img/logo.webp" alt="Hot Pot Go" width="640" height="455">
-    </div>
-    <div class="hero-card">
-      <p class="tagline">A chef in a slightly odd restaurant.</p>
-      <p>Chop, stir and season every stew by hand, then serve it to the strangest guests in town.</p>
-      <p class="release"><span class="badge">PC</span> Release date: to be announced</p>
+    <h1 class="sr-only">Hot Pot Go</h1>
+    <picture class="hero-art">
+      <img class="hero-full" src="img/hero.webp" alt="The grumpy chef with crossed arms in his kitchen, next to the Hot Pot Go sign" width="1672" height="941">
+      <img class="hero-logo" src="img/logo.webp" alt="" width="640" height="455">
+    </picture>
+    <div class="ticket">
+      <p class="ticket-head">A chef in a slightly odd restaurant.</p>
+      <p>Cook every stew by hand, serve the strangest guests in town and keep the place running, one day at a time.</p>
+      <p class="ticket-foot">Coming to PC. Release date to be announced.</p>
     </div>
   </header>
 
   <main>
-    <section class="about">
-      <h2>What is Hot Pot Go?</h2>
-      <p>You are the cook of a worn, slightly odd little restaurant. You cut the vegetables, pour the broth, stir the pot and season it, and one pot makes exactly twenty bowls. Guests come in, order, eat and pay; serve them well and quickly, and they leave a good tip. At the end of the day you count the money and decide what to buy next.</p>
-    </section>
 
-    <section class="gallery" aria-label="Screenshots">
-      <h2>Screenshots</h2>
-      <div class="shots">
-        <button class="shot" type="button"><img src="img/guests.webp" alt="Guests at a wooden table waiting to order" width="1264" height="711" loading="lazy"></button>
-        <button class="shot" type="button"><img src="img/kitchen.webp" alt="The old stove in the kitchen with the stew pot on it" width="1264" height="711" loading="lazy"></button>
-        <button class="shot" type="button"><img src="img/hall.webp" alt="The dining room with tables, the long counter and bar stools" width="1264" height="711" loading="lazy"></button>
-        <button class="shot" type="button"><img src="img/orders.webp" alt="Guests reading the menu and waiting to order" width="1264" height="711" loading="lazy"></button>
+    <section class="kitchen" aria-labelledby="kitchen-title">
+      <div class="wrap kitchen-grid">
+        <div class="kitchen-text">
+          <h2 id="kitchen-title">One pot, twenty bowls</h2>
+          <p>Nothing here cooks itself. You fetch the vegetables, cut them on the board with the mouse, pour the broth, keep stirring and season it. Even slices make a better stew; forget to stir and it burns.</p>
+          <div class="recipe">
+            <p class="recipe-title">Vegetable stew</p>
+            <ul>
+              <li>1 potato, cut into cubes</li>
+              <li>1 carrot, cut into slices</li>
+              <li>1 onion, chopped</li>
+              <li>Broth up to the line</li>
+              <li>3 shakes of seasoning</li>
+              <li>Stove on, stir now and then</li>
+            </ul>
+            <p class="recipe-note">It is ready when it is thick.</p>
+          </div>
+        </div>
+        <div class="counter" aria-hidden="true">
+          <img class="p-pot" src="img/props/pot.webp" alt="" width="687" height="410" loading="lazy">
+          <img class="p-jug" src="img/props/jug.webp" alt="" width="582" height="667" loading="lazy">
+          <img class="p-spice" src="img/props/spice.webp" alt="" width="400" height="689" loading="lazy">
+          <img class="p-potato" src="img/props/potato.webp" alt="" width="616" height="484" loading="lazy">
+          <img class="p-carrot" src="img/props/carrot.webp" alt="" width="559" height="452" loading="lazy">
+          <img class="p-onion" src="img/props/onion.webp" alt="" width="523" height="680" loading="lazy">
+          <img class="p-bowl" src="img/props/bowl.webp" alt="" width="658" height="499" loading="lazy">
+        </div>
       </div>
     </section>
 
-    <section class="release-info">
-      <h2>Release</h2>
-      <dl>
-        <div><dt>Platform</dt><dd>PC (Windows)</dd></div>
-        <div><dt>Release date</dt><dd>To be announced</dd></div>
-        <div><dt>Price</dt><dd>To be announced</dd></div>
-      </dl>
+    <section class="dining" aria-labelledby="dining-title">
+      <div class="wrap">
+        <div class="sign">
+          <h2 id="dining-title">The dining room</h2>
+          <p>Guests come in one by one, pick a free chair and read the menu. When they wave their notepad, go over and take the order, then bring the bowl. Quick and tasty means a good tip. A dirty floor means a bad review.</p>
+        </div>
+
+        <div class="wall">
+          <button class="frame f1" type="button"><img src="img/guests.webp" alt="Guests at a wooden table waiting to order" width="1264" height="711" loading="lazy"></button>
+          <button class="frame f2" type="button"><img src="img/kitchen.webp" alt="The old stove in the kitchen with the stew pot on it" width="1264" height="711" loading="lazy"></button>
+          <img class="board" src="img/chalkboard.webp" alt="A chalkboard menu: Hot Pot Special 8.50, Veggie Hot Pot 7.90, Yesterday's Soup 3.00, Schnitzel, Coffee 1.80, Beer 3.20" width="760" height="507" loading="lazy">
+          <button class="frame f3" type="button"><img src="img/hall.webp" alt="The dining room with tables, the long counter and bar stools" width="1264" height="711" loading="lazy"></button>
+          <button class="frame f4" type="button"><img src="img/orders.webp" alt="Guests reading the menu and waiting to order" width="1264" height="711" loading="lazy"></button>
+        </div>
+
+        <h3 class="notes-title">What the guests write</h3>
+        <ul class="notes">
+          <li class="note"><span class="stars" aria-label="5 of 5 stars">★★★★★</span>The place looks terrible, but the stew is incredible!</li>
+          <li class="note"><span class="stars" aria-label="4 of 5 stars">★★★★<i>★</i></span>Lovely stew. The floor could do with a broom, though.</li>
+          <li class="note"><span class="stars" aria-label="3 of 5 stars">★★★<i>★★</i></span>The stew was fine, but it took a long time.</li>
+          <li class="note"><span class="stars" aria-label="1 of 5 stars">★<i>★★★★</i></span>I waited and waited for a bowl of stew, then I went home hungry.</li>
+        </ul>
+      </div>
     </section>
+
+    <section class="shop" aria-labelledby="shop-title">
+      <img class="lamp" src="img/props/lamp.webp" alt="" width="476" height="608" aria-hidden="true">
+      <div class="wrap">
+        <h2 id="shop-title">Doing the place up</h2>
+        <p class="shop-intro">At closing time you count the till. Whatever is left can go into the restaurant: order it on the old office computer and it is there the next morning.</p>
+        <ul class="goods">
+          <li><img src="img/props/piano.webp" alt="" width="668" height="583" loading="lazy"><div class="tag"><b>Old piano</b><span class="price">230 €</span><p>An old upright piano, a little out of tune. Press E and it plays a tune.</p></div></li>
+          <li><img src="img/props/jukebox.webp" alt="" width="459" height="700" loading="lazy"><div class="tag"><b>Jukebox</b><span class="price">190 €</span><p>An old jukebox with warm lights. The room comes alive.</p></div></li>
+          <li><img src="img/props/stove.webp" alt="" width="430" height="694" loading="lazy"><div class="tag"><b>Wood stove</b><span class="price">170 €</span><p>A cast-iron wood stove. The fire flickers and crackles.</p></div></li>
+          <li><img src="img/props/sofa.webp" alt="" width="686" height="505" loading="lazy"><div class="tag"><b>Leather sofa</b><span class="price">140 €</span><p>An old leather sofa. Somewhere to wait in comfort.</p></div></li>
+          <li><img src="img/props/waiter.webp" alt="" width="353" height="691" loading="lazy"><div class="tag"><b>A waiter</b><span class="price">150 € + 30 € a day</span><p>Takes the orders and carries the bowls from the bar to the tables.</p></div></li>
+          <li><img src="img/props/cleaner.webp" alt="" width="504" height="692" loading="lazy"><div class="tag"><b>A cleaner</b><span class="price">120 € + 25 € a day</span><p>Sweeps the stains off the floor and wipes the empty tables.</p></div></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="till" aria-labelledby="till-title">
+      <div class="wrap till-grid">
+        <img class="register" src="img/props/register.webp" alt="" width="611" height="625" loading="lazy" aria-hidden="true">
+        <div class="receipt">
+          <h2 id="till-title">When can I play?</h2>
+          <dl>
+            <div><dt>Platform</dt><dd>PC (Windows)</dd></div>
+            <div><dt>Release</dt><dd>to be announced</dd></div>
+            <div><dt>Price</dt><dd>to be announced</dd></div>
+          </dl>
+          <p class="receipt-end">Thank you, come again.</p>
+        </div>
+      </div>
+    </section>
+
   </main>
 
-  <footer>
+  <footer class="foot">
     <p>&copy; <span id="year">2026</span> Hot Pot Go</p>
-    <nav><a href="imprint.html">Imprint</a> <a href="privacy.html">Privacy</a></nav>
+    <nav aria-label="Legal"><a href="imprint.html">Imprint</a><a href="privacy.html">Privacy</a></nav>
   </footer>
 
   <div class="lightbox" id="lightbox" hidden>
