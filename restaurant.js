@@ -622,7 +622,8 @@
           state.bowls++; dropItem(it); return true;
         case 'putDown':    // onto a work surface: arg = { x, y, z }
           if (!it || !arg || HOME[it.kind] || it.kind === 'paint' || it.kind === 'boards' || it.kind === 'tiles') return false;   // (those go back to the storeroom)
-          it.at = 'surface'; it.x = arg.x; it.y = arg.y; it.z = arg.z; it.rot = arg.rot || 0; state.carry = null; return true;
+          if (!num(arg.x) || !num(arg.y) || !num(arg.z) || Math.abs(arg.x) > 20 || Math.abs(arg.z) > 20 || arg.y < 0 || arg.y > 3.5) return false;
+          it.at = 'surface'; it.x = arg.x; it.y = arg.y; it.z = arg.z; it.rot = num(arg.rot) ? arg.rot : 0; state.carry = null; return true;
         case 'pickUp':     // arg = item id
           g = state.items[arg];
           if (it || !g || (g.at !== 'surface' && g.at !== 'board' && g.at !== 'home' && g.at !== 'dock' && g.at !== 'pass' && !(g.at === 'table' && g.kind === 'dirty'))) return false;
@@ -754,7 +755,7 @@
           state.decor.walls[arg] = it.color; return true;
         case 'pickFloor':  // a floor chosen on the tablet: arg = its key ('planks', 'checker', ...); the mallet into his hands
           var fl = lookItem('floor', arg), mal = state.items[state.tools.mallet];
-          if (!fl || !mal || (it && it !== mal)) return false;
+          if (!fl || !mal || (it && it !== mal) || (!it && mal.at === 'hand')) return false;   // (in another cook's hands: not now)
           state.floorPick = arg;
           if (!it){ mal.at = 'hand'; state.carry = mal.id; }
           return true;
@@ -912,7 +913,7 @@
           g.patience = Math.max(0, g.patience - RULES.carry.hitPatience); lastHit.after = g.patience;
           return true;
         case 'toPass':     // a full bowl onto the bar for the waiter: arg = the place on the bar
-          if (!it || it.kind !== 'stew' || !state.owned.waiter || !(arg >= 0 && arg < PASS_SLOTS) || passTaken(arg)) return false;
+          if (!it || it.kind !== 'stew' || !state.owned.waiter || typeof arg !== 'number' || arg !== Math.floor(arg) || !(arg >= 0 && arg < PASS_SLOTS) || passTaken(arg)) return false;
           it.at = 'pass'; it.slot = arg; state.carry = null; return true;
       }
       return false;
@@ -2190,7 +2191,7 @@
       // the piece being placed follows the view
       var p = null;
       state.furniture.forEach(function(f){ if (!f.placed && !p) p = f; });
-      var busy = hold || pc || (ctx.seat && ctx.seat.active()) || !p || !MODELS[p.key] || !MODELS[p.key].obj;
+      var busy = hold || pc || (ctx.seat && ctx.seat.active()) || !p || !MODELS[p.key] || !MODELS[p.key].obj || mp.role === 'client';
       if (busy){ if (ghost){ root.remove(ghost.obj); ghost = null; } return; }
       if (!ghost || ghost.id !== p.id || ghost.key !== p.key){
         if (ghost) root.remove(ghost.obj);
@@ -3093,7 +3094,7 @@
       (ctx.getObstacles ? ctx.getObstacles() : []).forEach(function(o){
         if (!(mid.x > o.minX && mid.x < o.maxX && mid.z > o.minZ && mid.z < o.maxZ && mid.y - size.y / 2 < (o.top || 0))) return;
         if ((o.top || 0) < 1.6){ var dy = o.top + size.y / 2 + 0.01 - mid.y; mid.y += dy; wp.y += dy; return; }
-        var c1 = ctx.getChef(), nx = Math.max(o.minX - 0.05 - size.x / 2, Math.min(o.maxX + 0.05 + size.x / 2, c1.position.x)), nz = Math.max(o.minZ - 0.05 - size.z / 2, Math.min(o.maxZ + 0.05 + size.z / 2, c1.position.z));
+        var c1 = who || ctx.getChef(), nx = Math.max(o.minX - 0.05 - size.x / 2, Math.min(o.maxX + 0.05 + size.x / 2, c1.position.x)), nz = Math.max(o.minZ - 0.05 - size.z / 2, Math.min(o.maxZ + 0.05 + size.z / 2, c1.position.z));
         var inX = c1.position.x > o.minX && c1.position.x < o.maxX, sx = inX ? 0 : nx - mid.x, sz = inX ? nz - mid.z : 0;
         if (!inX && c1.position.z > o.minZ && c1.position.z < o.maxZ) sz = 0;
         mid.x += sx; mid.z += sz; wp.x += sx; wp.z += sz;
@@ -4881,7 +4882,17 @@
     var store = window.hotpotSave || null, SAVE_VERSION = 1, hold = false, sinceSave = 0, pendingChef = null, saved = null, startEl = null;
 
     function snapshot(){
-      var at = ctx.chefAt && ctx.chefAt.get(), L = ctx.look.get();
+      var at = ctx.chefAt && ctx.chefAt.get(), L = ctx.look.get(), was = [];
+      for (var pid in mp.players){   // (what the cooks who joined hold: saved as put down where they stand)
+        var P = mp.players[pid], held = P.carry && state.items[P.carry];
+        if (!held || held.at !== 'hand') continue;
+        was.push([held, held.x, held.y, held.z, held.rot]);
+        if (HOME[held.kind]) held.at = 'home'; else { held.at = 'surface'; held.x = r3(P.x || 0); held.y = 0; held.z = r3(P.z || 0); held.rot = 0; }
+      }
+      try { return snapshotText(at, L); }
+      finally { was.forEach(function(w){ w[0].at = 'hand'; w[0].x = w[1]; w[0].y = w[2]; w[0].z = w[3]; w[0].rot = w[4]; ['x', 'y', 'z', 'rot'].forEach(function(k){ if (w[0][k] === undefined) delete w[0][k]; }); }); }
+    }
+    function snapshotText(at, L){
       return JSON.stringify({ game: 'Hot Pot Go', version: SAVE_VERSION, saved: new Date().toISOString(), state: state,
                               chef: at ? { x: at.x, z: at.z, yaw: L.yaw, pitch: L.pitch } : null, stains: play.getStains ? play.getStains() : [] });
     }
@@ -5219,6 +5230,7 @@
     function savePaused(){ hold = false; var ok = saveNow(false); hold = true; return ok; }
     function resume(){
       if (!pauseEl) return;
+      if (mp.lost){ pauseEl.parentNode.removeChild(pauseEl); pauseEl = null; return; }   // (the connection is gone: the game stays stopped)
       pauseEl.parentNode.removeChild(pauseEl); pauseEl = null;
       hold = false; document.body.classList.remove('hp-hold');
       var cv = document.querySelector('canvas');   // straight back into the game
@@ -5246,138 +5258,214 @@
     // for them (each cook has their own hands: 'carry') and sends back what changed in the state, ten
     // times a second. The one who joined does their action at once too (so nothing lags) and is put
     // right by the host's answer. Things let go or thrown fall in the host's game.
-    var NET_PORT = 47624, NET_VERSION = 1, netApi = window.hotpotNet || null;
-    var mp = { role: null, me: 'p1', players: {}, others: [], shown: {}, seq: 0, pending: {}, live: false, sendT: 0, poseT: 0, addresses: [], hostHold: false, lost: false };
+    var NET_PORT = 28461, NET_VERSION = 2, netApi = window.hotpotNet || null;
+    var mp = { role: null, me: 'p1', players: {}, others: [], shown: {}, seq: 0, pending: {}, live: false, sendT: 0, poseT: 0, addresses: [], hostHold: false, lost: false,
+               code: '', busy: false, why: '', staff: null, stains: null, debug: null, applied: 0, sentAt: 0 };
+    // what a cook who joined may do (everything a cook does; not what the game does by itself, not the furniture)
+    var MP_OK = {}; ('addToPot bagTrash buy buyLook buyLookHere close cut dip dismiss dumpPot emptyBag endDay heat ladle lay layPaid loadWasher nextDay offer open order paint paintCells pickFloor pickUp ' +
+      'pour pourBack price purchase putBack putDown putFridge putHome putKnife putStore returnBowl roll scrub season serve setDown startWasher stir take takeBowl takeFridge takeStore throw tile toBoard toDock ' +
+      'toPass turnBoard unpack unpackStore wash wipe wipeWindow').split(' ').forEach(function(k){ MP_OK[k] = 1; });
+    var MP_HOSTS = { buyFurniture: 1, place: 1, unplace: 1 };   // (the furniture: the host's)
     var mpAt = new T.Vector3(), mpEl = null;
     var MP_SIM = { seated: 1, left: 1, arrive: 1, ready: 1, staffWipe: 1, serveBy: 1, hit: 1 };   // (what the game does by itself: the host's only)
     function r3(n){ return Math.round(n * 1000) / 1000; }
     function nums(a, n){ return Array.isArray(a) && a.length === n && a.every(num); }
     function mpSend(to, obj){ if (netApi) netApi.send(to, JSON.stringify(obj)); }
-    function mpHost(done){
-      if (!netApi || mp.role){ if (done) done({ ok: mp.role === 'host', addresses: mp.addresses, error: 'not possible' }); return; }
+    function mpHost(done, code){
+      if (!netApi || mp.role || mp.busy){ if (done) done({ ok: mp.role === 'host', addresses: mp.addresses, code: mp.code, error: 'not possible' }); return; }
+      mp.busy = true;
       netApi.on(mpEvent);
       netApi.host(NET_PORT).then(function(res){
-        if (res && res.ok){ mp.role = 'host'; mp.me = 'p1'; mp.addresses = res.addresses || []; }
+        mp.busy = false;
+        if (res && res.ok){ mp.role = 'host'; mp.me = 'p1'; mp.addresses = res.addresses || []; mp.code = /^\d{4}$/.test(code || '') ? code : String(1000 + Math.floor(Math.random() * 9000)); res.code = mp.code; }
         if (done) done(res || { ok: false, error: 'no answer' });
       });
     }
-    function mpJoin(address, done){
-      if (!netApi || mp.role){ if (done) done({ ok: false, error: 'not possible' }); return; }
+    function mpJoin(address, code, done){
+      if (!netApi || mp.role || mp.busy){ if (done) done({ ok: false, error: 'not possible' }); return; }
+      mp.busy = true;
       netApi.on(mpEvent);
       netApi.join(String(address).trim(), NET_PORT).then(function(res){
+        mp.busy = false;
         if (res && res.ok){ mp.role = 'client'; mp.live = false; mp.seq = 0; mp.pending = {}; store = null;   // (the host's restaurant: nothing of it is saved here)
-          mpSend(null, { t: 'hello', v: NET_VERSION }); }
+          mpSend(null, { t: 'hello', v: NET_VERSION, code: String(code || '').slice(0, 8) });
+          setTimeout(function(){ if (!mp.live && !mp.lost){ mp.why = mp.why || 'no answer'; mpLost(); } }, 15000); }
         if (done) done(res || { ok: false, error: 'no answer' });
       });
     }
     function mpEvent(ev){
       if (!ev || !mp.role) return;
-      if (ev.type === 'join'){ if (mp.role === 'host') mp.players[ev.from] = { carry: null, x: 0, z: 0, ry: 0, pitch: 0, mv: false, posed: false, potAt: 0, sent: {}, ack: 0, ready: false }; return; }
+      if (ev.type === 'join'){ if (mp.role === 'host' && /^p\d{1,4}$/.test(ev.from)) mp.players[ev.from] = { carry: null, x: 0, z: 0, ry: 0, pitch: 0, mv: false, posed: false, potAt: 0, sent: {}, ack: 0, ready: false, hello: false, came: performance.now(), full: 0, threw: -1e9, lastThrow: -1e9 }; return; }
       if (ev.type === 'leave'){ if (mp.role === 'host') mpGone(ev.from); else mpLost(); return; }
-      if (ev.type !== 'msg') return;
+      if (ev.type !== 'msg' || typeof ev.line !== 'string') return;
       var m; try { m = JSON.parse(ev.line); } catch (e){ return; }
-      if (!m || typeof m.t !== 'string') return;
+      if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
       try { if (mp.role === 'host') mpFromClient(ev.from, m); else mpFromHost(m); }
       catch (e){ console.error('Playing together, a message could not be used:', e); }
     }
     // ---- the host ----
+    function mpBegun(){ return !titleEl && !startEl && !!place.pot; }   // (the host's game is running: past the title screen)
+    function mpWelcome(pid){
+      var P = mp.players[pid]; if (!P || P.ready) return;
+      P.ready = true; P.sent = {}; P.full = performance.now();
+      mpSend(pid, { t: 'welcome', id: pid });
+      mpSendState(pid);
+      say('A cook has joined your restaurant', 4);
+    }
     function mpFromClient(pid, m){
       var P = mp.players[pid]; if (!P) return;
       if (m.t === 'hello'){
-        if (m.v !== NET_VERSION){ mpSend(pid, { t: 'no', why: 'another version of the game' }); return; }
-        P.ready = true; P.sent = {};
-        mpSend(pid, { t: 'welcome', id: pid });
-        mpSendState(pid);
-        say('A cook has joined your restaurant', 4);
+        if (P.ready || P.hello) return;
+        if (m.v !== NET_VERSION || String(m.code) !== mp.code){   // (not for them: told why, then the door)
+          mpSend(pid, { t: 'no', why: m.v !== NET_VERSION ? 'another version of the game' : 'the code is not right' });
+          setTimeout(function(){ if (netApi && netApi.kick) netApi.kick(pid); }, 300);
+          return;
+        }
+        P.hello = true;   // (let in once the host's game runs: see mpStep)
         return;
       }
       if (!P.ready) return;
       if (m.t === 'pose'){
-        if (num(m.x) && num(m.z) && num(m.ry) && num(m.pitch)){ P.x = m.x; P.z = m.z; P.ry = m.ry; P.pitch = clamp(m.pitch, -1.5, 1.5); P.mv = !!m.mv; P.posed = true; if (num(m.pot)) P.potAt = m.pot | 0; }
+        if (num(m.x) && num(m.z) && num(m.ry) && num(m.pitch)){ P.x = clamp(m.x, -40, 40); P.z = clamp(m.z, -40, 40); P.ry = m.ry; P.pitch = clamp(m.pitch, -1.5, 1.5); P.mv = !!m.mv; P.posed = true; }
         return;
       }
       if (m.t === 'act'){
         var ok = false;
-        if (typeof m.type === 'string' && !MP_SIM[m.type] && m.type.length < 40) ok = actAs(pid, m.type, m.arg);
+        if (!hold && typeof m.type === 'string' && MP_OK[m.type] === 1) ok = actAs(pid, m.type, m.arg, m.pot);
+        if (ok && m.type === 'throw') P.threw = performance.now();
         if (num(m.n)) P.ack = m.n;
-        if (!ok) P.sent = {};   // (it did not happen here: everything again, so their game is put right)
-        mpSendState(pid);
+        if (!ok) mpAgain(P);   // (it did not happen here: sent again, so their game is put right)
+        P.now = true;          // (the answer goes with the next frame)
         return;
       }
       if (m.t === 'fall'){
-        var fell = mpFallIn(pid, m);
+        var fell = false;
+        try { fell = !hold && mpFallIn(pid, m); }
+        catch (e){ console.error('Playing together, letting fall failed:', e); mpPutDown(P); }
         if (num(m.n)) P.ack = m.n;
-        if (!fell) P.sent = {};
-        mpSendState(pid);
+        if (!fell) mpAgain(P);
+        P.now = true;
+        return;
       }
+      if (m.t === 'swept'){ if (num(m.x) && num(m.z) && P.posed && Math.hypot(m.x - P.x, m.z - P.z) < 3.5 && play.cleanStain) play.cleanStain(m.x, m.z, 1); }
+    }
+    // what a cook holds, put down where they stand (they left, or it could not fall)
+    function mpPutDown(P){
+      var it = P.carry && state.items[P.carry]; P.carry = null;
+      if (!it || it.at !== 'hand') return;
+      if (HOME[it.kind]) it.at = 'home';
+      else { it.at = 'surface'; it.x = r3(P.x || 0); it.y = 0; it.z = r3(P.z || 0); it.rot = 0; delete it.tilt; }
     }
     // an action done for a cook who joined: with their hands, at the pot they stand at
-    function actAs(pid, type, arg){
-      var P = mp.players[pid], mine = state.carry, res = false;
+    function actAs(pid, type, arg, potAt){
+      var P = mp.players[pid], mine = state.carry, myThrow = lastThrow, res = false;
       state.carry = P.carry && state.items[P.carry] && state.items[P.carry].at === 'hand' ? P.carry : null;
-      try { res = withPot(state.pots[P.potAt] ? P.potAt : state.potAt, function(){ return act(type, arg); }); }
+      lastThrow = P.lastThrow;   // (each cook's own pause between throws)
+      try { res = withPot(num(potAt) && state.pots[potAt | 0] ? potAt | 0 : state.potAt, function(){ return act(type, arg); }); }
       catch (e){ console.error('Playing together, an action failed:', type, e); res = false; }
+      P.lastThrow = lastThrow; lastThrow = myThrow;
       P.carry = state.carry; state.carry = mine;
       return res !== false;
     }
     function mpFallIn(pid, m){
       var P = mp.players[pid], it = state.items[m.id];
-      if (!it || P.carry !== it.id || it.at !== 'hand' || !nums(m.p, 3) || !nums(m.q, 4) || (m.v && !nums(m.v, 3))) return false;
-      if (m.v && Math.hypot(m.v[0], m.v[1], m.v[2]) > RULES.carry.throwMax + 1.5) return false;
+      if (!it || P.carry !== it.id || it.at !== 'hand' || !nums(m.p, 3) || !nums(m.q, 4)) return false;
+      var ql = Math.hypot(m.q[0], m.q[1], m.q[2], m.q[3]);
+      if (!P.posed || Math.hypot(m.p[0] - P.x, m.p[2] - P.z) > 3 || m.p[1] < -0.2 || m.p[1] > 3.6 || ql < 0.9 || ql > 1.1) return false;   // (from where they stand, as it was held)
+      var vel = nums(m.v, 3) && performance.now() - P.threw < 2000 && Math.hypot(m.v[0], m.v[1], m.v[2]) <= RULES.carry.throwMax + 1.5 ? m.v : null;   // (thrown only after a throw that counted)
+      P.threw = -1e9;
       var v = objs[it.id];
-      if (v){ if (v.obj.parent !== root) root.add(v.obj); v.obj.position.set(m.p[0], m.p[1], m.p[2]); v.obj.quaternion.set(m.q[0], m.q[1], m.q[2], m.q[3]); v.obj.visible = true; v.remote = false; v.obj.updateMatrixWorld(true); }
+      if (v){ if (v.obj.parent !== root) root.add(v.obj); v.obj.position.set(m.p[0], m.p[1], m.p[2]); v.obj.quaternion.set(m.q[0] / ql, m.q[1] / ql, m.q[2] / ql, m.q[3] / ql); v.obj.visible = true; v.remote = false; v.obj.updateMatrixWorld(true); }
       var mine = state.carry; state.carry = it.id;
-      try { letFall(it, m.v || null, { position: { x: P.x, y: 0, z: P.z }, rotation: { y: P.ry }, moving: P.mv }); }
-      finally { P.carry = null; state.carry = mine; }
+      try { letFall(it, vel, { position: { x: P.x, y: 0, z: P.z }, rotation: { y: P.ry }, moving: P.mv }); }
+      finally { state.carry = mine; if (it.at === 'hand') mpPutDown(P); else P.carry = null; }
       return true;
     }
-    function mpSendState(pid){
-      var P = mp.players[pid]; if (!P || !P.ready) return;
-      var keys = {}, k, js, any = false;
+    var MP_KEPT = { props: 1, tables: 1, chairs: 1, reviews: 1, history: 1 };   // (what no action of a cook changes: not sent again for a failed one)
+    function mpAgain(P){ for (var k in P.sent) if (!MP_KEPT[k]) delete P.sent[k]; }
+    // the state as texts, key by key: made once a frame, for all who joined
+    var mpTexts = null, mpTextsAt = -1;
+    function mpStateTexts(){
+      if (mpTextsAt === frameNo && mpTexts) return mpTexts;
+      var out = {}, k, js;
       for (k in state){
         if (k === 'carry' || k === 'pot' || k === 'potAt') continue;   // (each cook's own)
         js = JSON.stringify(state[k]);
-        if (js !== undefined && P.sent[k] !== js){ keys[k] = js; P.sent[k] = js; any = true; }
+        if (js !== undefined) out[k] = js;
       }
-      js = JSON.stringify(play.getStains ? play.getStains() : []);
-      if (P.sent._stains !== js){ keys._stains = js; P.sent._stains = js; any = true; }
+      out._stains = JSON.stringify((play.getStains ? play.getStains() : []).map(function(s){ s.clean = Math.round(s.clean * 10) / 10; return s; }));   // (in tenths: not a new text every frame while one is swept)
+      mpTexts = out; mpTextsAt = frameNo;
+      return out;
+    }
+    function mpSendState(pid){
+      var P = mp.players[pid]; if (!P || !P.ready) return;
+      var keys = {}, k, any = false, texts = mpStateTexts();
+      P.now = false;
+      for (k in texts) if (P.sent[k] !== texts[k]){ keys[k] = texts[k]; P.sent[k] = texts[k]; any = true; }
       var me = ctx.chefAt && ctx.chefAt.get(), ch = ctx.getChef(), L = ctx.look.get(), list = [];
       if (me && ch) list.push({ id: 'p1', x: r3(me.x), z: r3(me.z), ry: r3(ch.rotation.y), pitch: r3(L.pitch), mv: ctx.isMoving() ? 1 : 0, carry: state.carry });
       for (var o in mp.players){ var Q = mp.players[o]; if (o !== pid && Q.ready && Q.posed) list.push({ id: o, x: Q.x, z: Q.z, ry: Q.ry, pitch: Q.pitch, mv: Q.mv ? 1 : 0, carry: Q.carry }); }
-      mpSend(pid, { t: 'state', ack: P.ack, carry: P.carry, keys: any ? keys : undefined, players: list, hold: hold ? 1 : 0 });
+      mpSend(pid, { t: 'state', ack: P.ack, carry: P.carry, keys: any ? keys : undefined, players: list, staff: mpStaffNow(), hold: hold ? 1 : 0 });
+    }
+    // where the waiter and the cleaner are (for those who joined)
+    function mpStaffNow(){
+      var out = {};
+      [['w', ctx.getWaiter && ctx.getWaiter()], ['c', ctx.getCleaner && ctx.getCleaner()]].forEach(function(e){
+        var A = e[1]; if (!A || !A.ready()) return;
+        var p = A.pos(); out[e[0]] = { on: A.shown() ? 1 : 0, x: r3(p.x), z: r3(p.z), ry: r3(A.yaw ? A.yaw() : 0) };
+      });
+      return out;
+    }
+    // ... and there they walk in the game of one who joined
+    function mpStaffShow(){
+      var S = mp.staff; if (!S) return;
+      [['w', ctx.getWaiter && ctx.getWaiter()], ['c', ctx.getCleaner && ctx.getCleaner()]].forEach(function(e){
+        var s = S[e[0]], A = e[1]; if (!A) return;
+        if (s && s.on && A.load && !A.ready()) A.load();   // (the cleaner's figure is loaded when he is needed)
+        if (!A.ready()) return;
+        if (!s || !s.on || !num(s.x) || !num(s.z)){ if (A.shown()) A.show(false); return; }
+        var p = A.pos(), d = Math.hypot(p.x - s.x, p.z - s.z);
+        if (!A.shown() || d > 2.5){ A.show(true, { x: s.x, z: s.z }, s.ry); return; }
+        var was = mp.staffTo || (mp.staffTo = {}), w0 = was[e[0]];
+        if (d > 0.12){ if (!w0 || w0.x !== s.x || w0.z !== s.z || !A.walking()){ was[e[0]] = { x: s.x, z: s.z }; A.walk([{ x: s.x, z: s.z }]); } }
+        else if (!A.walking()) A.face(s.ry);
+      });
     }
     function mpGone(pid){
       var P = mp.players[pid]; if (!P) return;
       delete mp.players[pid];
-      var it = P.carry && state.items[P.carry];
-      if (it && it.at === 'hand'){   // (what they held: put down where they stood, a tool back at its place)
-        if (HOME[it.kind]) it.at = 'home';
-        else { it.at = 'surface'; it.x = P.x; it.y = 0; it.z = P.z; it.rot = 0; delete it.tilt; }
-      }
+      mpPutDown(P);   // (what they held: put down where they stood, a tool back at its place)
       if (P.ready) say('A cook has left the restaurant', 4);
     }
     // ---- the one who joined ----
+    // what the host sends is looked at before it is used: only plain names, no markup in any text
+    function mpClean(text){
+      return JSON.parse(text, function(k, v){ return typeof v === 'string' ? v.replace(/[<>"`]/g, '') : v; });
+    }
     function mpFromHost(m){
-      if (m.t === 'welcome'){ if (typeof m.id === 'string') mp.me = m.id; return; }
-      if (m.t === 'no'){ mp.why = String(m.why || ''); return; }
+      if (m.t === 'welcome'){ if (typeof m.id === 'string' && /^p\d{1,4}$/.test(m.id)) mp.me = m.id; return; }
+      if (m.t === 'no'){ mp.why = String(m.why || '').slice(0, 80); mpLost(); return; }
       if (m.t !== 'state') return;
-      var k;
-      if (m.keys) for (k in m.keys) if (typeof m.keys[k] === 'string') mp.pending[k] = m.keys[k];
-      mp.others = Array.isArray(m.players) ? m.players.filter(function(o){ return o && typeof o.id === 'string' && num(o.x) && num(o.z) && num(o.ry); }) : [];
-      mp.hostHold = !!m.hold;
-      if ((m.ack | 0) < mp.seq) return;   // (from before my last action: the answer to that one comes)
-      var keys = mp.pending; mp.pending = {};
+      var k, now = performance.now();
+      if (m.keys && typeof m.keys === 'object') for (k in m.keys) if (typeof m.keys[k] === 'string' && /^_?[A-Za-z][A-Za-z0-9]{0,24}$/.test(k) && k !== 'constructor' && k !== 'prototype') mp.pending[k] = m.keys[k];
+      mp.others = Array.isArray(m.players) ? m.players.slice(0, 8).filter(function(o){ return o && typeof o.id === 'string' && /^p\d{1,4}$/.test(o.id) && num(o.x) && num(o.z) && num(o.ry); }) : [];
+      mp.hostHold = !!m.hold; mp.staff = m.staff && typeof m.staff === 'object' ? m.staff : null;
+      // (from before my last action: its answer comes; but not for long, so a held action does not stop the world)
+      if ((m.ack | 0) < mp.seq && now - mp.applied < 400 && mp.live) return;
+      mp.applied = now;
+      var keys = mp.pending, fresh = {}; mp.pending = {};
+      for (k in keys){ if (k.charAt(0) === '_') continue; try { fresh[k] = mpClean(keys[k]); } catch (e){ /* a text that is not JSON: left out */ } }
       if (!mp.live){   // the first: the whole restaurant
-        var st = {};
-        for (k in keys) if (k.charAt(0) !== '_') st[k] = JSON.parse(keys[k]);
-        if (!st.pots || !st.pots.length || !st.items || !st.day) return;
+        var st = fresh;
+        if (!Array.isArray(st.pots) || !st.pots.length || !st.items || typeof st.items !== 'object' || !st.day || !Array.isArray(st.guests) || !st.tools || !num(st.money)){ mp.pending = keys; return; }
         st.carry = null; st.potAt = 0; st.pot = st.pots[0];
         applySave({ state: st });
+        if (play.ownStains) play.ownStains(false);
         mp.live = true;
         mpEnter();
-      } else for (k in keys) if (k.charAt(0) !== '_') state[k] = JSON.parse(keys[k]);
-      if (keys._stains && play.setStains) play.setStains(JSON.parse(keys._stains));
-      state.carry = m.carry !== null && m.carry !== undefined && state.items[m.carry] ? m.carry : null;
+      } else for (k in fresh) state[k] = fresh[k];
+      if (keys._stains) mp.stains = keys._stains;   // (shown once he is not sweeping: see mpStep)
+      if ((m.ack | 0) >= mp.seq) state.carry = (typeof m.carry === 'number' || typeof m.carry === 'string') && state.items[m.carry] ? m.carry : null;
       if (!state.pots[state.potAt]) state.potAt = 0;
       state.pot = state.pots[state.potAt];
     }
@@ -5403,18 +5491,19 @@
       if (mp.lost) return; mp.lost = true;
       hold = true; document.body.classList.add('hp-hold');
       try { if (document.exitPointerLock) document.exitPointerLock(); } catch (e){}
+      if (titleEl && titleEl.parentNode){ titleEl.parentNode.removeChild(titleEl); titleEl = null; stopTitleMusic(); }
       var el = document.createElement('div'); el.className = 'hp-start';
-      el.innerHTML = '<div class="hp-paper"><h2>Connection lost</h2><p>' + (mp.why ? 'The host says: ' + mp.why + '.' : 'The host has closed the restaurant, or the network is gone.') + '</p><button data-do="menu">Back to the main menu</button></div>';
-      el.addEventListener('click', function(e){ if (e.target && e.target.getAttribute && e.target.getAttribute('data-do') === 'menu'){ leaving = true; if (window.hotpotApp && window.hotpotApp.restart) window.hotpotApp.restart(); else location.reload(); } });
+      el.innerHTML = '<div class="hp-paper"><h2>Connection lost</h2><p data-why></p><button data-do="menu">Back to the main menu</button></div>';
+      el.querySelector('[data-why]').textContent = mp.why ? 'The host says: ' + mp.why + '.' : 'The host has closed the restaurant, or the network is gone.';
+      el.addEventListener('click', function(e){
+        if (!(e.target && e.target.getAttribute && e.target.getAttribute('data-do') === 'menu')) return;
+        leaving = true; if (netApi) netApi.stop();
+        if (window.hotpotApp && window.hotpotApp.restart) window.hotpotApp.restart(); else location.reload();
+      });
       document.body.appendChild(el);
     }
     // the others, as this game knows them: [{ id, x, z, ry, pitch, mv, carry }]
-    function mpOthers(){
-      if (mp.role === 'client') return mp.others;
-      var out = [];
-      for (var pid in mp.players){ var P = mp.players[pid]; if (P.ready && P.posed) out.push({ id: pid, x: P.x, z: P.z, ry: P.ry, pitch: P.pitch, mv: P.mv, carry: P.carry }); }
-      return out;
-    }
+    function mpOthers(){ return mp.others; }   // (joined: from the host's message; the host: filled once a frame in mpStep)
     // where a thing is that another cook holds: in front of their eyes, as it is for oneself
     var mpHold = { p: new T.Vector3(), ry: 0 };
     function mpHoldPoint(id){
@@ -5434,11 +5523,26 @@
         if (mp.live && now - mp.poseT > 66){
           mp.poseT = now;
           var at = ctx.chefAt && ctx.chefAt.get(), ch = ctx.getChef(), L = ctx.look.get();
-          if (at && ch) mpSend(null, { t: 'pose', x: r3(at.x), z: r3(at.z), ry: r3(ch.rotation.y), pitch: r3(L.pitch), mv: ctx.isMoving() ? 1 : 0, pot: state.potAt | 0 });
+          if (at && ch) mpSend(null, { t: 'pose', x: r3(at.x), z: r3(at.z), ry: r3(ch.rotation.y), pitch: r3(L.pitch), mv: ctx.isMoving() ? 1 : 0 });
         }
-      } else if (now - mp.sendT > 100){
-        mp.sendT = now;
-        for (var pid in mp.players) mpSendState(pid);
+      } else {
+        var due = now - mp.sendT > 100, begun = mpBegun(); if (due) mp.sendT = now;
+        for (var pid in mp.players){
+          var P0 = mp.players[pid];
+          if (!P0.ready){
+            if (P0.hello && begun) mpWelcome(pid);
+            else if (!P0.hello && now - P0.came > 8000 && netApi && netApi.kick){ netApi.kick(pid); P0.came = now; }   // (connected and silent: not a game)
+            continue;
+          }
+          if (now - P0.full > 5000){ P0.full = now; mpAgain(P0); }   // (now and then all of it again: whatever was guessed wrong over there is put right)
+          if (due || P0.now) mpSendState(pid);
+        }
+        mp.others.length = 0;   // (the others as this game knows them: once a frame)
+        for (var p2 in mp.players){ var Q2 = mp.players[p2]; if (Q2.ready && Q2.posed) mp.others.push(Q2.view || (Q2.view = { id: p2 })); if (Q2.view){ Q2.view.x = Q2.x; Q2.view.z = Q2.z; Q2.view.ry = Q2.ry; Q2.view.pitch = Q2.pitch; Q2.view.mv = Q2.mv; Q2.view.carry = Q2.carry; } }
+      }
+      if (mp.role === 'client'){
+        mpStaffShow();
+        if (mp.stains && play.setStains && !(play.sweeping && play.sweeping())){ var stText = mp.stains; mp.stains = null; try { play.setStains(JSON.parse(stText)); } catch (e){ /* not a list of stains: left as it is */ } }
       }
       // the others' figures
       var seen = {}, list = mpOthers();
@@ -5450,19 +5554,19 @@
       // a small note at the top: who is here
       if (!mpEl){ mpEl = document.createElement('div'); mpEl.className = 'hp-net'; document.body.appendChild(mpEl);
         var st = document.createElement('style'); st.textContent = '.hp-net{position:fixed;left:14px;top:12px;z-index:6;padding:5px 12px;border-radius:14px;background:rgba(40,26,16,.62);color:#f4ead2;font:italic 13.5px Georgia,serif;pointer-events:none}body.hp-hold .hp-net{display:none}'; document.head.appendChild(st); }
-      var n = list.length + 1, text = mp.role === 'host' ? 'Open for others \u00b7 ' + (mp.addresses[0] || 'this computer') + ' \u00b7 ' + (n > 1 ? n + ' cooks' : 'waiting for cooks')
+      var n = list.length + 1, text = mp.role === 'host' ? 'Open for others \u00b7 ' + (mp.addresses[0] || 'this computer') + ' \u00b7 code ' + mp.code + ' \u00b7 ' + (n > 1 ? n + ' cooks' : 'waiting for cooks')
                                                           : (mp.hostHold ? 'The host has paused the game' : 'Cooking together \u00b7 ' + n + ' cooks');
       if (mpEl.textContent !== text) mpEl.textContent = text;
     }
     // what a cook who joined does goes to the host too (and what the game does by itself is the host's alone)
-    var actHere = act, actDepth = 0;
+    if (play.onSwept) play.onSwept(function(x, z){ if (mp.role === 'client' && mp.live) mpSend(null, { t: 'swept', x: r3(x), z: r3(z) }); });
+    var actHere = act;
     act = function(type, arg){
       if (mp.role !== 'client') return actHere(type, arg);
       if (MP_SIM[type]) return false;
-      if (actDepth > 0) return actHere(type, arg);
-      var res;
-      actDepth++; try { res = actHere(type, arg); } finally { actDepth--; }
-      if (res !== false && mp.live) mpSend(null, { t: 'act', n: ++mp.seq, type: type, arg: arg });
+      if (MP_HOSTS[type]){ say('Only the host can buy and move the furniture'); return false; }
+      var res = actHere(type, arg);
+      if (res !== false && mp.live){ mp.sentAt = performance.now(); mpSend(null, { t: 'act', n: ++mp.seq, type: type, arg: arg, pot: state.potAt | 0 }); }
       return res;
     };
     // ---------- the title screen: the picture with its buttons (Continue, New Game, Settings, Quit) ----------
@@ -5601,8 +5705,9 @@
       var together = '<div class="card hp-paper" data-card="together"><h2>Play together</h2>' +
         '<p>In your home network: one of you opens the restaurant, the others join it.</p>' +
         '<button data-do="host">Open my restaurant for others</button>' +
-        '<p class="small" data-net="hosting"></p>' +
+        '<p data-net="hosting" style="font-size:16.5px;font-weight:bold;font-variant-numeric:lining-nums"></p>' +
         '<label>The host\u2019s address <input type="text" data-net="addr" maxlength="60" placeholder="192.168.1.20" value="' + lastHost + '"></label>' +
+        '<label>The code <input type="text" data-net="code" maxlength="4" placeholder="1234" style="width:80px"></label>' +
         '<button data-do="join">Join</button>' +
         '<p class="small" data-net="status"></p>' +
         '<button data-do="back">Back</button></div>';
@@ -5629,14 +5734,14 @@
         if (what === 'settings' || what === 'together') card(what);
         else if (what === 'host'){
           var hostP = el.querySelector('[data-net=hosting]'); hostP.textContent = 'Opening\u2026';
-          mpHost(function(res){ hostP.textContent = res && res.ok ? 'Open. The others type in: ' + ((res.addresses || []).join(' or ') || 'this computer\u2019s address') + '. Now go back and choose Continue or New Game.' : 'That did not work (' + (res && res.error || 'no answer') + ').'; });
+          mpHost(function(res){ hostP.textContent = res && res.ok ? 'Open. The others type in the address ' + ((res.addresses || []).join(' or ') || 'of this computer') + ' and the code ' + res.code + '. Now go back and choose Continue or New Game.' : 'That did not work (' + (res && res.error || 'no answer') + ').'; });
         }
         else if (what === 'join'){
           var addr = (el.querySelector('[data-net=addr]').value || '').trim(), statP = el.querySelector('[data-net=status]');
           if (!addr){ statP.textContent = 'Type in the address the host sees on this card.'; return; }
           try { localStorage.setItem('hotpot.host', addr); } catch (e2){}
           statP.textContent = 'Connecting\u2026';
-          mpJoin(addr, function(res){ statP.textContent = res && res.ok ? 'Connected \u2013 the restaurant is coming\u2026' : 'No connection (' + (res && res.error || 'no answer') + '). Is the address right, and has the host opened the restaurant?'; });
+          mpJoin(addr, (el.querySelector('[data-net=code]').value || '').trim(), function(res){ statP.textContent = res && res.ok ? 'Connected \u2013 the restaurant is coming\u2026' : 'No connection (' + (res && res.error || 'no answer') + '). Is the address right, and has the host opened the restaurant?'; });
         }
         else if (what === 'back') card(null);
         else if (what === 'quit') window.close();
@@ -5775,10 +5880,11 @@
         it.cut = { a: a, b: b, done: true, q: 0.8 }; return id;
       },
       debugCarry: function(){ var it = carried(); return it ? { kind: it.kind, throwable: canThrow(it) } : null; },
-      debugNet: function(cmd, a){
-        if (cmd === 'host'){ mpHost(function(res){ mp.debug = res; }); return true; }
-        if (cmd === 'join'){ mpJoin(a || '127.0.0.1', function(res){ mp.debug = res; }); return true; }
-        return { role: mp.role, me: mp.me, live: mp.live, seq: mp.seq, res: mp.debug || null, others: mpOthers(), carry: state.carry, players: Object.keys(mp.players).map(function(k){ var P = mp.players[k]; return { id: k, ready: P.ready, carry: P.carry, x: P.x, z: P.z, ack: P.ack }; }) };
+      debugNet: function(cmd, a, b){
+        if (cmd === 'host'){ mpHost(function(res){ mp.debug = res; }, a || '1234'); return true; }
+        if (cmd === 'join'){ mpJoin(a || '127.0.0.1', b === undefined ? '1234' : b, function(res){ mp.debug = res; }); return true; }
+        if (cmd === 'raw'){ mpSend(null, a); return true; }   // (a test sends any message as one who joined)
+        return { role: mp.role, me: mp.me, live: mp.live, seq: mp.seq, res: mp.debug || null, staff: mp.role === 'host' ? mpStaffNow() : mp.staff, lost: mp.lost, others: mpOthers(), carry: state.carry, players: Object.keys(mp.players).map(function(k){ var P = mp.players[k]; return { id: k, ready: P.ready, carry: P.carry, x: P.x, z: P.z, ack: P.ack }; }) };
       },
       debugThrow: function(c){ return throwNow(c); },
       debugFlying: function(){ return Object.keys(falling).map(function(id){ var b = falling[id].body; return { id: +id, v: [b.velocity.x, b.velocity.y, b.velocity.z], p: [b.position.x, b.position.y, b.position.z] }; }); },

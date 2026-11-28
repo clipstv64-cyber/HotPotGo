@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('hotpotNet', {
   host: (port) => ipcRenderer.invoke('net:host', Number(port)),             // -> { ok, port, addresses } | { ok: false, error }
   join: (address, port) => ipcRenderer.invoke('net:join', String(address), Number(port)),   // -> { ok } | { ok: false, error }
   stop: () => ipcRenderer.send('net:stop'),
+  kick: (id) => ipcRenderer.send('net:kick', String(id)),
   send: (to, text) => ipcRenderer.send('net:send', to === null || to === undefined ? null : String(to), String(text)),
   on: (fn) => { ipcRenderer.removeAllListeners('net:event'); ipcRenderer.on('net:event', (event, msg) => fn(msg)); },
 });

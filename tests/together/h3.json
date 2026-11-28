@@ -1,0 +1,6 @@
+{"steps":[{"step":0.6},
+{"js":"var R=window.__hotpotRestaurant; R.debugNet('host'); R.debugMoney(2000); R.debugAct('purchase','waiter'); R.debugAct('open'); window.__hotpotView(-3,6.5,0,-0.1); 0","step":1,"wait":6500},
+{"js":"var R=window.__hotpotRestaurant; console.error('LOG staff '+JSON.stringify(R.debugNet().staff)); console.error('LOG grab '+R.debugGrabProp('dogfigure')); 0","step":0.6,"wait":800},
+{"js":"window.__hotpotRestaurant.debugLetGo(); 0","step":3,"wait":3000},
+{"js":"var R=window.__hotpotRestaurant; var s=JSON.parse(R.debugSnapshot()).state; console.error('LOG props '+JSON.stringify(s.props)); console.error('LOG take '+R.debugAct('take','onion')); 0","step":1,"wait":5000,"shot":"h1 host holds an onion"},
+{"js":"console.error('LOG host closes now'); 0","step":0.2,"wait":200}]}

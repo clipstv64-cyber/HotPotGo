@@ -1,0 +1,6 @@
+{"steps":[{"step":0.6},
+{"js":"var R=window.__hotpotRestaurant; R.debugNet('host'); R.debugMoney(2000); console.error('LOG waiter '+R.debugAct('purchase','waiter')+' open '+R.debugAct('open')); R.debugOrder('oldman'); R.debugPhase('oldman','ready'); window.__G=function(n){ var s=JSON.parse(R.debugSnapshot()).state; console.error('LOG '+n+' money '+s.money+' board '+s.board+' bowls '+s.bowls+' guests '+JSON.stringify(s.guests.filter(function(g){return g.phase!=='away'}).map(function(g){return [g.id,g.phase,g.want]}))+' net '+JSON.stringify(R.debugNet().players)); }; window.__hotpotView(-3,6.5,0,-0.1); 0","step":0.5,"wait":6500},
+{"js":"window.__G('start'); 0","step":2,"wait":5000,"shot":"h1 host view"},
+{"js":"window.__G('mid'); window.__hotpotView(4.6,-2,Math.PI/2,-0.3); 0","step":2,"wait":6000,"shot":"h2 looking at the kitchen"},
+{"js":"window.__G('late'); 0","step":2,"wait":4000,"shot":"h3 later"},
+{"js":"window.__G('end'); 0","step":0.3,"wait":300}]}

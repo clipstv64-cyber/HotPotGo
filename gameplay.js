@@ -932,6 +932,7 @@
       stains.push(st);
       return st;
     }
+    var onSwept = null, stainsOff = false;   // (restaurant.js, playing together: a stain he swept away; joined: no stains of this game's own)
     function cleanStain(x, z, amount){
       var best = null, bd = 0.45;
       stains.forEach(function(st){ if (st.clean >= 1) return; var d = Math.hypot(st.x - x, st.z - z); if (d < bd){ bd = d; best = st; } });
@@ -954,8 +955,8 @@
       sweep = null;
       stains.forEach(function(st){ root.remove(st.mesh); st.mesh.geometry.dispose(); st.mesh.material.dispose(); });
       stains.length = 0;
-      (list || []).forEach(function(d){
-        if (!(isFinite(d.x) && isFinite(d.z) && d.size > 0)) return;
+      (Array.isArray(list) ? list.slice(0, 80) : []).forEach(function(d){
+        if (!d || !(isFinite(d.x) && isFinite(d.z) && d.size > 0)) return;
         var st = addStain(+d.x, +d.z, +d.size, (d.kind | 0) & 3, +d.turn || 0);
         st.grow = 1; st.clean = Math.max(0, Math.min(0.99, +d.clean || 0));
       });
@@ -1013,7 +1014,7 @@
       anim.twist = Math.sin(phase) * 0.12 * env;
       if (!sweep.done){
         s.clean = Math.max(s.clean, u);
-        if (u >= 1) sweep.done = true;
+        if (u >= 1){ sweep.done = true; if (onSwept) onSwept(s.x, s.z); }
       }
       if (sweep.t >= tE + SWEEP.back){ sweep = null; hold.sweepW = 0; anim.stroke = anim.lift = anim.twist = 0; }
     }
@@ -1181,7 +1182,7 @@
       }
       if (broomAt === 'falling') stepFall(Math.min(dt, 0.05));
       // new stains now and then
-      spawnIn -= dt;
+      if (!stainsOff) spawnIn -= dt;
       if (spawnIn <= 0){
         if (stains.length < STAIN.max) spawnStain();
         if (stains.length < 2) spawnStain();
@@ -1241,8 +1242,9 @@
       isHolding: function(){ return holding; },
       // for the other parts of the game (restaurant.js)
       addInteractables: function(fn){ moreInteractables.push(fn); },
-      setCarry: setCarry, handsFree: handsFree,
-      headShift: function(){ return hold.headShift; },   // world vector, for the camera stainCount: function(){ return stains.length; },
+      setCarry: setCarry, handsFree: handsFree, onSwept: function(fn){ onSwept = fn; }, ownStains: function(on){ stainsOff = !on; }, sweeping: function(){ return !!sweep; },
+      headShift: function(){ return hold.headShift; },   // (world vector, for the camera)
+      stainCount: function(){ return stains.length; },
       // ---- for tests only ----
       // the broom straight into the hands / dropped / taken / put back from anywhere
       debugHold: function(){

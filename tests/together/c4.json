@@ -1,0 +1,6 @@
+{"steps":[{"step":0.6},
+{"js":"0","step":0.1,"wait":2500},
+{"js":"var R=window.__hotpotRestaurant; R.debugNet('join','127.0.0.1'); 0","step":0.2,"wait":3500},
+{"js":"var R=window.__hotpotRestaurant; console.error('LOG take '+R.debugAct('take','potato')); 0","step":0.3,"wait":800},
+{"js":"var R=window.__hotpotRestaurant, id=R.debugNet().carry; R.debugNet('raw',{t:'act',n:50,type:'putDown',arg:{x:'a',y:0,z:0}}); R.debugNet('raw',{t:'act',n:51,type:'toPass',arg:0.5}); R.debugNet('raw',{t:'act',n:52,type:'seated',arg:'oldman'}); R.debugNet('raw',{t:'act',n:53,type:'__proto__',arg:1}); R.debugNet('raw',{t:'act',n:54,type:'buyFurniture',arg:'sofa'}); R.debugNet('raw',{t:'act',n:55,type:'purchase',arg:{}}); R.debugNet('raw',{t:'fall',n:56,id:id,p:[1e9,0,0],q:[0,0,0,1]}); R.debugNet('raw',{t:'fall',n:57,id:id,p:[0,1,0],q:[0,0,0,0]}); R.debugNet('raw',{t:'pose',x:'x',z:[],ry:{},pitch:1}); R.debugNet('raw',{t:'swept',x:0,z:0}); R.debugNet('raw',{t:'state',keys:{money:'999999'}}); R.debugNet('raw','just text'); R.debugNet('raw',{t:'hello',v:2,code:'1234'}); 0","step":0.5,"wait":2500},
+{"js":"var R=window.__hotpotRestaurant; console.error('LOG after attack: carry '+R.debugNet().carry+' lost '+R.debugNet().lost+' money '+JSON.parse(R.debugSnapshot()).state.money); 0","step":0.5,"wait":300}]}

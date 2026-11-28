@@ -147,21 +147,29 @@ function createWindow() {
   // the others connect to its address. Messages are lines of JSON text; this side only passes them on
   // between the game page and the connection, the game itself decides what they mean (restaurant.js).
   let netServer = null, netClient = null, netPeers = new Map(), netNext = 2;
-  const NET_MAX_LINE = 4e6, NET_MAX_PEERS = 3;
+  const NET_MAX_LINE = 4e6, NET_MAX_PEERS = 3, NET_MAX_RATE = 400, NET_MAX_WAITING = 8e6;
+  let netJoining = null;   // (a connection being made)
+  const netWrite = (sock, line) => { if (sock.writableLength > NET_MAX_WAITING) sock.destroy(); else sock.write(line + '\n'); };   // (one who does not read is let go)
   const netTell = (msg) => { if (!win.isDestroyed()) win.webContents.send('net:event', msg); };
   function netWire(sock, id, gone){
-    let buf = '';
+    let buf = '', since = 0, count = 0;
     sock.setEncoding('utf8'); sock.setNoDelay(true);
     sock.on('data', (d) => {
       buf += d;
       if (buf.length > NET_MAX_LINE){ sock.destroy(); return; }   // (no line is that long: not ours)
       let i;
-      while ((i = buf.indexOf('\n')) >= 0){ const line = buf.slice(0, i); buf = buf.slice(i + 1); if (line) netTell({ type: 'msg', from: id, line }); }
+      while ((i = buf.indexOf('\n')) >= 0){
+        const line = buf.slice(0, i); buf = buf.slice(i + 1);
+        const now = Date.now(); if (now - since > 1000){ since = now; count = 0; }
+        if (++count > NET_MAX_RATE){ sock.destroy(); return; }   // (more lines a second than a game sends: not ours)
+        if (line) netTell({ type: 'msg', from: id, line });
+      }
     });
     sock.on('error', () => {});
     sock.on('close', gone);
   }
   function netStop(){
+    if (netJoining){ netJoining.destroy(); netJoining = null; }
     if (netClient){ netClient.destroy(); netClient = null; }
     for (const s of netPeers.values()) s.destroy();
     netPeers.clear();
@@ -169,7 +177,12 @@ function createWindow() {
   }
   function netAddresses(){
     const out = [];
-    for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
+    // (the home network's addresses first; adapters of virtual machines and tunnels are left out)
+    for (const [name, list] of Object.entries(os.networkInterfaces())){
+      if (/vEthernet|WSL|Virtual|VMware|Hyper-V|Loopback|Tailscale|ZeroTier|TAP|VPN|Bluetooth/i.test(name)) continue;
+      for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
+    }
+    out.sort((a, b) => (/^192\.168\./.test(b) ? 1 : 0) - (/^192\.168\./.test(a) ? 1 : 0));
     return out;
   }
   ['net:host', 'net:join'].forEach((ch) => ipcMain.removeHandler(ch));
@@ -184,20 +197,23 @@ function createWindow() {
       netWire(sock, id, () => { if (netPeers.get(id) === sock){ netPeers.delete(id); netTell({ type: 'leave', from: id }); } });
       netTell({ type: 'join', from: id });
     });
+    netServer = server;   // (known at once: closing in between closes it too)
     server.on('error', (err) => { if (netServer === server) netServer = null; done({ ok: false, error: String(err && err.code || err) }); });
-    server.listen(port, () => { netServer = server; done({ ok: true, port, addresses: netAddresses() }); });
+    server.listen(port, () => { if (netServer !== server){ server.close(); done({ ok: false, error: 'closed' }); return; } done({ ok: true, port, addresses: netAddresses() }); });
   }));
   ipcMain.handle('net:join', (event, host, port) => new Promise((done) => {
     if (event.sender !== win.webContents || typeof host !== 'string' || !/^[A-Za-z0-9.:-]{1,80}$/.test(host) || !(port >= 1024 && port <= 65535)){ done({ ok: false, error: 'not possible' }); return; }
     netStop();
     const sock = tcp.connect({ host, port });
+    netJoining = sock;
     let settled = false;
-    const fail = (why) => { if (settled) return; settled = true; sock.destroy(); done({ ok: false, error: why }); };
+    const fail = (why) => { if (settled) return; settled = true; if (netJoining === sock) netJoining = null; sock.destroy(); done({ ok: false, error: why }); };
     const timer = setTimeout(() => fail('no answer'), 6000);
     sock.once('error', (err) => { clearTimeout(timer); fail(String(err && err.code || err)); });
     sock.once('connect', () => {
       clearTimeout(timer); if (settled) return; settled = true;
-      netClient = sock;
+      if (netJoining !== sock){ sock.destroy(); done({ ok: false, error: 'closed' }); return; }   // (stopped meanwhile)
+      netJoining = null; netClient = sock;
       netWire(sock, 'host', () => { if (netClient === sock){ netClient = null; netTell({ type: 'leave', from: 'host' }); } });
       done({ ok: true });
     });
@@ -205,10 +221,13 @@ function createWindow() {
   // a line to the host (joined), to one who joined (to: 'p2' ...) or to all of them (to: null)
   ipcMain.on('net:send', (event, to, line) => {
     if (event.sender !== win.webContents || typeof line !== 'string' || line.length > NET_MAX_LINE || line.indexOf('\n') >= 0) return;
-    if (netClient){ netClient.write(line + '\n'); return; }
-    if (to){ const s = netPeers.get(to); if (s) s.write(line + '\n'); return; }
-    for (const s of netPeers.values()) s.write(line + '\n');
+    if (netClient){ netWrite(netClient, line); return; }
+    if (to){ const s = netPeers.get(to); if (s) netWrite(s, line); return; }
+    for (const s of netPeers.values()) netWrite(s, line);
   });
+  // one who joined is shown the door (the wrong code, another version)
+  ipcMain.removeAllListeners('net:kick');
+  ipcMain.on('net:kick', (event, id) => { if (event.sender !== win.webContents) return; const s = netPeers.get(String(id)); if (s) s.destroy(); });
   ipcMain.on('net:stop', (event) => { if (event.sender === win.webContents) netStop(); });
   win.on('closed', netStop);
 
