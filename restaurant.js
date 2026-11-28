@@ -176,6 +176,8 @@
   var FURNITURE = [
     { key: 'sofa',     name: 'Leather sofa',  price: 140, mood: 0.06, text: 'An old leather sofa. Somewhere to wait in comfort.' },
     { key: 'jukebox',  name: 'Jukebox',       price: 190, mood: 0.08, text: 'An old jukebox with warm lights. The room comes alive.' },
+    { key: 'piano',    name: 'Old piano',     price: 230, mood: 0.09, text: 'An old upright piano, a little out of tune. It makes the room feel like a real tavern.' },
+    { key: 'woodstove', name: 'Wood stove',    price: 170, mood: 0.07, text: 'A cast-iron wood stove. The room looks warm and cosy.' },
     { key: 'aquarium', name: 'Fish tank',     price: 160, mood: 0.07, text: 'A fish tank on a cabinet. Guests love to watch the fish.' },
     { key: 'coatrack', name: 'Coat rack',     price: 35,  mood: 0.02, text: 'A wooden coat rack for the guests\u2019 coats.' }
   ];
@@ -303,6 +305,8 @@
     // furniture (placed freely)
     sofa:     { file: 'models/d_sofa.glb', width: 1.75 },
     jukebox:  { file: 'models/d_jukebox.glb', height: 1.75 },
+    piano:    { file: 'models/d_piano.glb', width: 1.55 },
+    woodstove: { file: 'models/d_woodstove.glb', height: 1.3 },
     aquarium: { file: 'models/d_aquarium.glb', width: 1.2 },
     coatrack: { file: 'models/d_coatrack.glb', height: 1.9 }
   };
@@ -2173,6 +2177,36 @@
       return ctx.boxFree ? ctx.boxFree(x - fp.hx, x + fp.hx, z - fp.hz, z + fp.hz) : true;
     }
     var aimDir2 = V(), aimFrom2 = V();
+    var fireGlow = null;
+    function fireGlowMat(){   // a soft warm disc, drawn once
+      if (fireGlow) return fireGlow;
+      var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+      var g = cv.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+      gr.addColorStop(0, 'rgba(255,200,110,1)'); gr.addColorStop(0.45, 'rgba(255,140,50,.55)'); gr.addColorStop(1, 'rgba(255,110,30,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      var tex = new T.CanvasTexture(cv); tex.encoding = T.sRGBEncoding;
+      fireGlow = new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.35 });
+      return fireGlow;
+    }
+    // the old piano: a few bars of a tavern tune, a little out of tune (two strings a note, not quite alike)
+    var PIANO_TUNES = [[0, 4, 7, 12, 7, 4, 0], [7, 9, 7, 4, 5, 7, 12], [0, 0, 7, 7, 9, 9, 7], [12, 11, 9, 7, 5, 4, 0]], pianoBusy = 0;
+    function pianoTune(){
+      var A = sound(); if (!A || clock < pianoBusy) return;
+      var notes = PIANO_TUNES[Math.floor(Math.random() * PIANO_TUNES.length)], step = 0.19;
+      pianoBusy = clock + notes.length * step + 0.3;
+      try {
+        var t0 = A.currentTime + 0.02;
+        notes.forEach(function(n, i){
+          [-7, 6].forEach(function(cents){
+            var o = A.createOscillator(), g = A.createGain(), t = t0 + i * step;
+            o.type = 'triangle'; o.frequency.value = 261.63 * Math.pow(2, n / 12) * Math.pow(2, cents / 1200);
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+            o.connect(g); g.connect(sfxOut()); o.start(t); o.stop(t + 0.6);
+          });
+        });
+      } catch (e) { /* no sound then */ }
+      say('A little tune \u2013 the old piano is a bit out of tune', 3);
+    }
     function syncFurniture(){
       // the pieces that are placed: one object each, with an obstacle around it
       Object.keys(furnObjs).forEach(function(id){
@@ -2185,6 +2219,16 @@
         var obj = instance(f.key), fp = footprint(f.key, f.rot);
         obj.position.set(f.x, 0, f.z); obj.rotation.y = f.rot; root.add(obj);
         furnObjs[f.id] = { obj: obj, key: f.key, x: f.x, z: f.z, rot: f.rot, box: ctx.addBox ? ctx.addBox(f.x, f.z, fp.hx * 2, fp.hz * 2, MODELS[f.key].size.y) : null };
+        if (f.key === 'woodstove'){
+          var ms = MODELS.woodstove.size, glow = new T.Sprite(fireGlowMat().clone());
+          glow.scale.set(ms.x * 0.75, ms.x * 0.75, 1); glow.position.set(0, ms.y * 0.42, ms.z * 0.5 + 0.03); glow.renderOrder = 4;
+          obj.add(glow); furnObjs[f.id].fire = glow; furnObjs[f.id].seed = Math.random() * 10;
+        }
+      });
+      Object.keys(furnObjs).forEach(function(id){   // (the fire is never still)
+        var o = furnObjs[id]; if (!o.fire) return;
+        var t = clock * 1.0 + o.seed;
+        o.fire.material.opacity = 0.3 + 0.1 * Math.sin(t * 7.3) + 0.07 * Math.sin(t * 13.1) + 0.05 * Math.sin(t * 2.3);
       });
       // a piece waiting to be placed whose model cannot be loaded: given back
       state.furniture.slice().forEach(function(f){
@@ -2325,36 +2369,6 @@
       partialOf(p, it.color);
     }
     function stopRolling(){ if (rolling){ rolling = null; } }
-    // the roller has moved from (c0, y0) to where it is: what it went over gets paint
-    function rollOver(c0, y0){
-      var R = rolling, it = carried(), p = R.p, pp = partialOf(p, it.color), w = ROLL.width / 2, band = 0.07;
-      if (!(it.load > 0)){ if (!R.dry){ R.dry = true; say('The roller is dry \u2013 dip it in the paint again'); } return; }
-      var lo = Math.min(y0, R.y) - band, hi = Math.max(y0, R.y) + band, a = Math.min(c0, R.c) - w, b = Math.max(c0, R.c) + w;
-      // (the strokes: a column every 9 cm across the panel, each as high as the roller went in it)
-      var COL = 0.09, grew = false;
-      for (var cc = Math.floor((a - p.a) / COL); cc * COL + p.a < b; cc++){
-        if (cc < 0) continue;
-        var s0 = Math.max(p.a, p.a + cc * COL), s1 = Math.min(p.b, p.a + (cc + 1) * COL), s = pp.strokes[cc];
-        if (!s){ pp.strokes[cc] = [s0, s1, lo, hi]; grew = true; }
-        else if (lo < s[2] - 0.01 || hi > s[3] + 0.01){ s[2] = Math.min(s[2], lo); s[3] = Math.max(s[3], hi); grew = true; }
-      }
-      // the cells whose middle it went over
-      var y0p = p.y0 || 0, cw = (p.b - p.a) / pp.cols, rh = (ctx.wallHeight - y0p) / pp.rows, fresh = 0;
-      for (var i = 0; i < pp.cols; i++){
-        var cx = p.a + (i + 0.5) * cw; if (cx < a || cx > b) continue;
-        for (var j = 0; j < pp.rows; j++){
-          var cy = y0p + (j + 0.5) * rh;
-          if (cy >= lo && cy <= hi && !pp.cells[i * pp.rows + j]){ pp.cells[i * pp.rows + j] = true; pp.n++; fresh++; }
-        }
-      }
-      if (fresh) act('roll', fresh / (pp.cols * pp.rows));
-      if (grew) ctx.surfaces.strokes(p.id, pp.color, pp.strokes.filter(Boolean));
-      if (pp.n >= Math.ceil(pp.cols * pp.rows * 0.97)){   // covered (all but a sliver at the edge: that is done with it)
-        if (act('paint', p.id)) say('Done \u2013 a fresh coat of ' + lookItem('wall', pp.color).name.toLowerCase());
-        delete partial[p.id]; ctx.surfaces.strokes(p.id, null, []);
-        stopRolling();
-      }
-    }
     function startDip(bucket){
       var it = carried(); if (!it || it.kind !== 'roller' || dipping || rolling) return;
       var me = ctx.getChef().position, w = whereOf(bucket), f = V(w.x - me.x, 0, w.z - me.z).normalize(), look = Math.atan2(f.x, f.z);
@@ -2382,10 +2396,6 @@
       var q = L.q, k = (L.rows + 0.5) / FLOOR_ROWS;
       if (L.axis === 'x') return V(L.sign > 0 ? q.x1 - (q.x1 - q.x0) * k : q.x0 + (q.x1 - q.x0) * k, 0, q.z0 + (q.z1 - q.z0) * L.x);
       return V(q.x0 + (q.x1 - q.x0) * L.x, 0, L.sign > 0 ? q.z1 - (q.z1 - q.z0) * k : q.z0 + (q.z1 - q.z0) * k);
-    }
-    function chefSpot(L){   // where he kneels: a little behind the row being laid
-      var s = rowSpot(L), back = L.axis === 'x' ? V(-L.sign, 0, 0) : V(0, 0, -L.sign);
-      return s.addScaledVector(back, 0.45);
     }
     function knock(){
       var L = laying;
@@ -2447,6 +2457,119 @@
     // the dishwasher's hum: a looped low noise, as loud as the chef is near while it washes
     var hum = null, humFailed = false, brushT = 0;
     document.addEventListener('visibilitychange', function(){ if (document.hidden && hum){ try { hum.src.stop(); } catch (e){} hum = null; } });
+    // ---------- the room's own sounds --------------------------------------------------------
+    // Three soft loops, each as loud as the chef is near its source: the pot bubbling while it is hot,
+    // the guests murmuring, the wood stove crackling. And single sounds for what happens with the
+    // guests: the door's bell, the till, a grumble.
+    var loops = {}, loopsFailed = false, guestWas = null, ambNow = { bubble: 0, murmur: 0, crackle: 0 };
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden) return; Object.keys(loops).forEach(function(k){ try { loops[k].src.stop(); } catch (e){} delete loops[k]; }); });
+    var LOOP = {
+      bubble: { secs: 3, type: 'lowpass', freq: 950, level: 0.2, make: function(d, sr){
+        for (var k = 0; k < 80; k++){   // (bubbles: short rising blips)
+          var at = Math.floor(Math.random() * (d.length - sr * 0.1)), f = 170 + Math.random() * 330, len = Math.floor(sr * (0.03 + Math.random() * 0.06)), amp = 0.25 + Math.random() * 0.6;
+          for (var i = 0; i < len; i++){ var u = i / len; d[at + i] += Math.sin(2 * Math.PI * f * (1 + 0.7 * u) * i / sr) * Math.pow(Math.sin(Math.PI * u), 2) * amp; }
+        }
+        var last = 0; for (var j = 0; j < d.length; j++){ last = last * 0.985 + (Math.random() * 2 - 1) * 0.015; d[j] += last * 1.6; }   // (and a low simmer under them)
+      } },
+      murmur: { secs: 4, type: 'bandpass', freq: 520, q: 0.6, level: 0.11, make: function(d, sr){
+        var last = 0, ph = [Math.random() * 6, Math.random() * 6, Math.random() * 6];
+        for (var i = 0; i < d.length; i++){   // (voices far off: a soft noise that swells and ebbs, whole turns in the loop so it does not click)
+          var t = i / d.length * 2 * Math.PI;
+          last = last * 0.93 + (Math.random() * 2 - 1) * 0.07;
+          d[i] = last * 5 * (0.55 + 0.2 * Math.sin(t * 5 + ph[0]) + 0.15 * Math.sin(t * 11 + ph[1]) + 0.1 * Math.sin(t * 17 + ph[2]));
+        }
+      } },
+      crackle: { secs: 3, type: 'lowpass', freq: 4200, level: 0.16, make: function(d, sr){
+        var last = 0; for (var j = 0; j < d.length; j++){ last = last * 0.99 + (Math.random() * 2 - 1) * 0.01; d[j] = last * 1.2; }   // (the fire's low breath)
+        for (var k = 0; k < 34; k++){   // (and the wood snapping)
+          var at = Math.floor(Math.random() * (d.length - sr * 0.05)), len = Math.floor(sr * (0.004 + Math.random() * 0.016)), amp = 0.3 + Math.random() * 0.7;
+          for (var i = 0; i < len; i++) d[at + i] += (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3) * amp;
+        }
+      } }
+    };
+    function loopSound(name, loud, dt){
+      var cfg = LOOP[name], L = loops[name];
+      if (document.hidden || hold) loud = 0;
+      ambNow[name] = loud;
+      if (loud > 0 && !L && !loopsFailed){
+        var A = sound();
+        if (A) try {
+          if (!cfg.buf){ cfg.buf = A.createBuffer(1, Math.floor(A.sampleRate * cfg.secs), A.sampleRate); cfg.make(cfg.buf.getChannelData(0), A.sampleRate); }
+          var src = A.createBufferSource(); src.buffer = cfg.buf; src.loop = true;
+          var flt = A.createBiquadFilter(); flt.type = cfg.type; flt.frequency.value = cfg.freq; if (cfg.q) flt.Q.value = cfg.q;
+          var gn = A.createGain(); gn.gain.value = 0;
+          src.connect(flt); flt.connect(gn); gn.connect(sfxOut()); src.start();
+          L = loops[name] = { src: src, gain: gn };
+        } catch (e) { loopsFailed = true; }
+      }
+      if (!L) return;
+      L.gain.gain.value += (cfg.level * loud - L.gain.gain.value) * Math.min(1, dt * 3);
+      if (loud <= 0 && L.gain.gain.value < 0.003){ try { L.src.stop(); } catch (e){} delete loops[name]; }
+    }
+    function bellSound(){   // the little bell over the door
+      var A = sound(); if (!A) return;
+      try {
+        var t = A.currentTime;
+        [0, 0.13].forEach(function(at, k){ [1568, 2093, 3136].forEach(function(f, j){
+          var o = A.createOscillator(), g = A.createGain(); o.type = 'sine'; o.frequency.value = f * (k ? 0.995 : 1);
+          g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(0.05 / (j + 1), t + at + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.7);
+          o.connect(g); g.connect(sfxOut()); o.start(t + at); o.stop(t + at + 0.75);
+        }); });
+      } catch (e) { /* no sound then */ }
+    }
+    function tillSound(){   // the till: its drawer, then the bell
+      var A = sound(); if (!A) return;
+      try {
+        var t = A.currentTime, n = Math.floor(A.sampleRate * 0.09), buf = A.createBuffer(1, n, A.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+        var src = A.createBufferSource(); src.buffer = buf;
+        var flt = A.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 1400; flt.Q.value = 0.8;
+        var gn = A.createGain(); gn.gain.value = 0.14;
+        src.connect(flt); flt.connect(gn); gn.connect(sfxOut()); src.start(t);
+        [1976, 2637].forEach(function(f, k){
+          var o = A.createOscillator(), g = A.createGain(); o.type = 'sine'; o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, t + 0.1); g.gain.exponentialRampToValueAtTime(0.085 / (k + 1), t + 0.106); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.95);
+          o.connect(g); g.connect(sfxOut()); o.start(t + 0.1); o.stop(t + 1);
+        });
+      } catch (e) { /* no sound then */ }
+    }
+    function grumbleSound(){   // a guest who has waited too long
+      var A = sound(); if (!A) return;
+      try {
+        var t = A.currentTime, o = A.createOscillator(), flt = A.createBiquadFilter(), g = A.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(92, t + 0.32);
+        flt.type = 'lowpass'; flt.frequency.value = 420;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.36);
+        o.connect(flt); flt.connect(g); g.connect(sfxOut()); o.start(t); o.stop(t + 0.4);
+      } catch (e) { /* no sound then */ }
+    }
+    function ambience(dt){
+      if (!place.pot) return;
+      // the pots: bubbling while hot with broth in them
+      var hot = 0;
+      for (var i = 0; i < state.pots.length && place.pots && place.pots[i]; i++){
+        var pt = state.pots[i];
+        if (pt.heat && pt.broth > 0.05 && pt.phase !== 'burnt') hot = Math.max(hot, nearChef(place.pots[i].pos, 6));
+      }
+      loopSound('bubble', hot, dt);
+      // the guests: the more sit there, the more murmur (a little fainter from the kitchen)
+      var sitting = 0;
+      state.guests.forEach(function(g){ if (g.phase === 'deciding' || g.phase === 'ready' || g.phase === 'waiting' || g.phase === 'eating') sitting++; });
+      loopSound('murmur', sitting ? Math.min(1, sitting / 4) * Math.max(0.35, nearChef({ x: -3.5, z: 0 }, 13)) : 0, dt);
+      // the wood stoves
+      var fire = 0;
+      Object.keys(furnObjs).forEach(function(id){ if (furnObjs[id].fire) fire = Math.max(fire, nearChef(furnObjs[id], 6.5)); });
+      loopSound('crackle', fire, dt);
+      // what happens with the guests (not for what the saved game already had)
+      var first = !guestWas; if (first) guestWas = {};
+      state.guests.forEach(function(g){
+        var was = guestWas[g.id]; guestWas[g.id] = g.phase;
+        if (first || was === g.phase || hold) return;
+        if (g.phase === 'coming'){ bellSound(); heard('bell'); }
+        else if (g.phase === 'paid'){ tillSound(); heard('till'); }
+        else if (g.phase === 'angry'){ grumbleSound(); heard('grumble'); }
+      });
+    }
     function machineSounds(dt){
       var wk = ctx.getKitchen && ctx.getKitchen(), loud = state.washer.left > 0 && wk && wk.washerAt && !hold ? nearChef(wk.washerAt, 9) : 0;
       if (document.hidden) loud = 0;
@@ -2485,16 +2608,6 @@
     // the mouse while rolling or knocking (see mouse())
     function toolMouse(dx, dy){
       if (rolling || laying) return false;   // (House Flipper 1: holding the button is enough)
-      if (laying){
-        var L = laying;
-        L.x = clamp(L.x + dx * 0.0016, 0.15, 0.85);
-        if (L.cool <= 0){
-          L.h = clamp(L.h - dy * 0.006);
-          if (L.h >= 0.7) L.armed = true;
-          if (L.h <= 0.06 && L.armed){ L.armed = false; knock(); }
-        }
-        return true;
-      }
       return false;
     }
     // where the tools are while they are led (see toolHold): pos = where the hand holding the end is
@@ -2858,6 +2971,7 @@
         if (!f.placed || !o) return;
         add({ pos: V(f.x, 0, f.z), reach: Math.max(footprint(f.key, f.rot).hx, footprint(f.key, f.rot).hz) + 1.1, key: 'HOLD', charge: 0.6, label: 'Move the ' + furnitureItem(f.key).name.toLowerCase(),
               use: function(){ var was = { id: f.id, x: f.x, z: f.z, rot: f.rot }; if (act('unplace', f.id)) furnWas = was; }, obj: o.obj, bias: 0.6 });
+        if (f.key === 'piano') add({ pos: V(f.x, 0, f.z), reach: Math.max(footprint(f.key, f.rot).hx, footprint(f.key, f.rot).hz) + 1.0, key: 'E', label: 'Play a little tune', use: pianoTune, obj: o.obj, bias: 0.6 });
       });
       // the computer in the office
       var office = ctx.getOffice && ctx.getOffice(), swivel = office && office.chair, me = ctx.getChef();
@@ -3986,7 +4100,7 @@
     function update(dt){
       clock += dt; frameNo++;
       mpStep(dt);
-      machineSounds(dt);
+      machineSounds(dt); ambience(dt);
       // a dirty floor and no cleaner yet: once a day, a word about him (looked at every few seconds)
       if (!hold && state.day.phase === 'open' && !state.owned.cleaner && tipDay !== state.day.n && clock > tipLook && !(note.t > 0)){   // (not over another message)
         tipLook = clock + 4;
@@ -5930,6 +6044,7 @@
       debugFlying: function(){ return Object.keys(falling).map(function(id){ var b = falling[id].body; return { id: +id, v: [b.velocity.x, b.velocity.y, b.velocity.z], p: [b.position.x, b.position.y, b.position.z] }; }); },
       debugPreview: function(c){ return preview(c); },
       debugCharge: function(on){ if (on) return startCharge(); var c = chargeNow(); cancelCharge(); return c; },
+      debugAmbience: function(){ return { bubble: +ambNow.bubble.toFixed(2), murmur: +ambNow.murmur.toFixed(2), crackle: +ambNow.crackle.toFixed(2), playing: Object.keys(loops), pots: (place.pots || []).map(function(p){ return [+p.pos.x.toFixed(2), +p.pos.z.toFixed(2)]; }) }; },
       debugSounds: function(on){ if (on){ sounds = []; return true; } var s = sounds || []; sounds = null; return s; },
       debugHitGuest: function(){   // a guest waits at a table; something is thrown at him from 2 m (see section 6)
         state.open = true; if (state.day.phase !== 'open' && act('open') === false) state.day.phase = 'open';
