@@ -3161,7 +3161,7 @@
         if (f.thrown && !f.hit){ f.hit = true; if (o.hpGuest && act('hit', o.hpGuest)){ mp.sayTo = f.by && mp.players[f.by] ? f.by : null; say('Hey! Watch it!'); mp.sayTo = null; } }
         return;
       }
-      if (!f.knocked && imp >= RULES.carry.landSound){ f.knocked = true; knockSound(Math.min(1, imp / 6) * Math.max(0.15, nearChef(state.items[id], 12))); heard('land'); }
+      if (!f.knocked && imp >= RULES.carry.landSound){ f.knocked = true; knockSound(Math.min(1, imp / 6) * Math.max(0.15, nearChef(state.items[id], 12))); heard('land'); mpSound('knock', state.items[id], Math.min(1, imp / 6)); }
       if (f.thrown && Math.abs(e.contact.ni.y) > 0.7) f.settle = true;   // (on something flat: it does not slide far)
     }
     // where it would land if thrown now: the same flight, without what it might hit on the way
@@ -3620,7 +3620,7 @@
       if (it.kind === 'stew' && (it.y < 0.15 || 1 - 2 * (q.x * q.x + q.z * q.z) < 0.6)){
         it.kind = 'dirty'; delete it.dish; delete it.q; delete it.batch;
         if (it.y < 0.15 && play.spill) play.spill(it.x, it.z);
-        splashSound(Math.max(0.3, nearChef(it, 10)));
+        splashSound(Math.max(0.3, nearChef(it, 10))); mpSound('splash', it, 1);
         say('Spilt \u2013 that bowl needs washing now');
         return;
       }
@@ -5435,6 +5435,11 @@
       for (var o in mp.players){ var Q = mp.players[o]; if (o !== pid && Q.ready && Q.posed) list.push({ id: o, x: Q.x, z: Q.z, ry: Q.ry, pitch: Q.pitch, mv: Q.mv ? 1 : 0, carry: Q.carry }); }
       mpSend(pid, { t: 'state', ack: P.ack, carry: P.carry, keys: any ? keys : undefined, players: list, staff: mpStaffNow(), hold: hold ? 1 : 0 });
     }
+    // a sound somewhere in the room, for those who joined (they hear it as near as they stand)
+    function mpSound(kind, at, base){
+      if (mp.role !== 'host' || !at || !num(at.x) || !num(at.z)) return;
+      for (var pid in mp.players) if (mp.players[pid].ready) mpSend(pid, { t: 'snd', k: kind, x: r3(at.x), z: r3(at.z), b: r3(base) });
+    }
     // where the waiter and the cleaner are (for those who joined)
     function mpStaffNow(){
       var out = {};
@@ -5473,6 +5478,12 @@
     function mpFromHost(m){
       if (m.t === 'welcome'){ if (typeof m.id === 'string' && /^p\d{1,4}$/.test(m.id)) mp.me = m.id; return; }
       if (m.t === 'no'){ mp.why = String(m.why || '').slice(0, 80); mpLost(); return; }
+      if (m.t === 'snd'){
+        if (!num(m.x) || !num(m.z) || !num(m.b) || hold) return;
+        var near = nearChef({ x: m.x, z: m.z }, 12), b = clamp(m.b, 0, 1);
+        if (m.k === 'knock') knockSound(b * Math.max(0.15, near)); else if (m.k === 'splash') splashSound(Math.max(0.3, nearChef({ x: m.x, z: m.z }, 10)));
+        return;
+      }
       if (m.t === 'say'){ if (typeof m.text === 'string') say(m.text.slice(0, 160), num(m.secs) ? clamp(m.secs, 1, 8) : 3.2); return; }
       if (m.t !== 'state') return;
       var k, now = performance.now();

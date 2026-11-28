@@ -3132,16 +3132,34 @@
     }, function(err){ console.error('Could not load ' + url + ':', err); });
   }
   // ---- the other cooks (playing together): a second chef each, walking where their player walks ----
-  var remotes = Object.create(null), remoteSpare = [];   // (remoteSpare: figures of cooks who left, used again)
+  var remotes = Object.create(null), remoteSpare = [];
+  function remoteTag(text){   // a small paper tag with the cook's name, always facing the camera
+    var cv = document.createElement('canvas'); cv.width = 256; cv.height = 64;
+    var g = cv.getContext('2d');
+    g.fillStyle = 'rgba(244,234,210,.94)'; g.strokeStyle = 'rgba(74,54,38,.55)'; g.lineWidth = 3;
+    var x = 6, y = 6, w = 244, hh = 52, rr = 16;
+    g.beginPath(); g.moveTo(x + rr, y); g.arcTo(x + w, y, x + w, y + hh, rr); g.arcTo(x + w, y + hh, x, y + hh, rr); g.arcTo(x, y + hh, x, y, rr); g.arcTo(x, y, x + w, y, rr); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#4a3626'; g.font = 'italic 34px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 34);
+    var tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding;
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    sp.scale.set(0.72, 0.18, 1); sp.position.y = 2.72; sp.renderOrder = 7;
+    return sp;
+  }
+  function remoteName(id, w){   // 'p1' is the host, the others are counted
+    var n = parseInt(String(id).slice(1), 10), text = n === 1 ? 'Host' : 'Cook ' + (n || '');
+    if (w.tag && w.tagText === text) return;
+    if (w.tag){ w.group.remove(w.tag); w.tag.material.map.dispose(); w.tag.material.dispose(); }
+    w.tag = remoteTag(text); w.tagText = text; w.group.add(w.tag);
+  }   // (remoteSpare: figures of cooks who left, used again)
   var remoteApi = {
     set: function(id, x, z, ry, moving, dt){
       var r = remotes[id];
       if (!r){
         r = remotes[id] = { w: null, x: x, z: z, ry: ry };
-        if (remoteSpare.length){ r.w = remoteSpare.pop(); r.w.group.position.set(x, 0, z); r.w.group.rotation.y = ry; r.w.group.visible = true; }   // (one who left: their figure again)
+        if (remoteSpare.length){ r.w = remoteSpare.pop(); remoteName(id, r.w); r.w.group.position.set(x, 0, z); r.w.group.rotation.y = ry; r.w.group.visible = true; }   // (one who left: their figure again)
         else if (staffLoader) loadStaff(staffLoader, CHEF_GLB_URL, { height: 2.4 }, null, function(w){
           if (remotes[id] !== r){ w.group.visible = false; remoteSpare.push(w); return; }   // (gone again meanwhile: kept for the next)
-          r.w = w; w.group.position.set(r.x, 0, r.z); w.group.rotation.y = r.ry; w.group.visible = true;
+          r.w = w; remoteName(id, w); w.group.position.set(r.x, 0, r.z); w.group.rotation.y = r.ry; w.group.visible = true;
         });
         return;
       }
