@@ -940,9 +940,9 @@
       var e = 10 - 0.03;
       Promise.all([
         P('sidecounter', { h: 1.75 }), P('range', { h: 1.2 }), P('hood', { w: 1.98 }), P('cooler', { h: 2.67 }),
-        P('shelfjars', { h: 2.53 }), P('sink', { h: 1.53 }), P('shelfveg', { h: 2.27 }), P('wallshelf', { w: 1.33 }),
-        P('potrail', { w: 1.2 }), P('island', { h: 1.2 }), P('block', { w: 0.62 }), P('condiments', { w: 0.75 }),
-        P('stockpot', { w: 0.8 }), P('lantern', { h: 0.85 })
+        P('shelfjars', { h: 2.53 }), P('sink', { h: 1.53 }), null, null,   // (no vegetable shelf, no shelf over the sink: only what cooking needs)
+        null, P('island', { h: 1.2 }), P('block', { w: 0.62 }), null,      // (no pot rail, no condiments)
+        null, P('lantern', { h: 0.85 })                                     // (no stock pot)
       ]).then(function(A){
         var sc = A[0], rg = A[1], hd = A[2], fr = A[3], sj = A[4], sk = A[5], sv = A[6], ws = A[7],
             pr = A[8], il = A[9], bl = A[10], cd = A[11], sp = A[12], ln = A[13];
@@ -951,7 +951,9 @@
         // the range under its hood, the fridge, shelves and the sink with a wall shelf above
         var z = -9.85;
         function wall(a, gap){ if (!a) return null; z = placeOnWall(a.h, a.s, z + (gap || 0), e); return a; }
-        if (wall(sc) && pr){ pr.h.position.set(e - pr.s.z / 2, 2.55 - pr.s.y, sc.h.position.z); pr.h.rotation.y = -Math.PI / 2; scene.add(pr.h); }
+        // (only what cooking needs: a place is kept free where a piece no longer stands, so the rest stays where it was)
+        function skip(a, gap){ if (!a) return; z += (gap || 0) + a.s.x + KITCHEN_GAP; }
+        skip(sc);   // (the side counter and its pot rail: not there)
         if (wall(rg, -0.1)){
           if (hd){ hd.h.position.set(e - hd.s.z / 2, WALL_HEIGHT - 0.01 - hd.s.y, rg.h.position.z); hd.h.rotation.y = -Math.PI / 2; scene.add(hd.h); }
           // the cooking pot (restaurant.js) stands on a burner of the range
@@ -960,10 +962,10 @@
           var pzB = rg.h.position.z + rg.s.x * 0.22;   // (the burner at the other end: where a second pot goes)
           kitchen.potAt2 = new THREE.Vector3(px, surfaceY(rg.h, px, pzB), pzB);
         }
-        wall(fr, 0.05); wall(sj, 0.1);
+        wall(fr, 0.05); skip(sj, 0.1);   // (no jar shelf)
         if (fr) kitchen.fridge = fr.h;
         if (fr) kitchen.fridgeAt = new THREE.Vector3(fr.h.position.x - fr.s.z / 2 - 0.1, 0, fr.h.position.z);   // the sausages are kept in it (restaurant.js)
-        if (wall(sk, 0.15) && ws){ ws.h.position.set(e - ws.s.z / 2, 1.95, sk.h.position.z); ws.h.rotation.y = -Math.PI / 2; scene.add(ws.h); sk.h.updateMatrixWorld(true); sk.h.attach(ws.h); }   // (the shelf goes with the sink)
+        wall(sk, 0.15);   // (the sink, without the shelf over it)
         if (sk) kitchen.sinkAt = new THREE.Vector3(sk.h.position.x, 0, sk.h.position.z);   // the washing up is done here (restaurant.js)
         // the sink and the fridge can be moved: where the washing up / the sausages are goes along (the same vectors restaurant.js reads)
         function usedAt(a, key, spotVec, front){
@@ -977,63 +979,18 @@
                                                    spotVec.set(a.h.position.x + off.x * cc + off.z * ss, spotVec.y, a.h.position.z - off.x * ss + off.z * cc); } });
         }
         usedAt(sk, 'k_sink', kitchen.sinkAt); usedAt(fr, 'k_fridge', kitchen.fridgeAt);
-        wall(sv, 0.15);
-        var sj2 = sj && copy(sj);
-        if (sj2) wall(sj2, 0.1);
-        if (sc) wall(copy(sc), 0.15);
-        // the right-hand side wall (+Z): another vegetable shelf and a jar shelf
-        var xr = 9.9;
-        var rightWall = [];
-        [sv, sj].forEach(function(a){
-          if (!a) return; var c = copy(a);
-          c.h.position.set(xr - c.s.x / 2, 0, 10 - 0.03 - c.s.z / 2); c.h.rotation.y = Math.PI; scene.add(c.h);
-          c.h.userData.box = addBox(c.h.position.x, c.h.position.z, c.s.x, c.s.z, c.s.y); xr -= c.s.x + 0.25; rightWall.push(c);
-        });
-        // the shelves are only furniture: they can be moved (restaurant.js, as the decor's big things)
-        if (decor && decor.movables) [['k_shelfjars1', sj], ['k_shelfveg1', sv], ['k_shelfjars2', sj2], ['k_shelfveg2', rightWall[0]], ['k_shelfjars3', rightWall[1]]].forEach(function(e){
-          if (!e[1] || !e[1].h.userData.box) return;
-          var b = e[1].h.userData.box;
-          decor.movables.push({ key: e[0], name: e[0].replace(/[0-9]+$/, ''), holder: e[1].h, box: b, big: true, boxOff: { x: 0, z: 0 },
-                                half: { x: (b.maxX - b.minX) / 2, z: (b.maxZ - b.minZ) / 2, yaw: e[1].h.rotation.y } });
-        });
-        // the steel prep island in the middle with the butcher block and the condiments on it
+        // (no vegetable and jar shelves, no second side counter, nothing on the right-hand wall)
+        // the steel prep table in the middle with the chopping block; the clean bowls and the cleaning cloth have their places on it
         if (il){
           var ix = 7.0, iz = -3.0;
           il.h.position.set(ix, 0, iz); il.h.rotation.y = -Math.PI / 2; scene.add(il.h);
           addBox(ix, iz, il.s.z, il.s.x, il.s.y);
           // work surfaces things can be put down on, and where the clean bowls are stacked
-          [iz, 4.2].forEach(function(sz){ kitchen.surfaces.push({ minX: ix - il.s.z / 2 + 0.12, maxX: ix + il.s.z / 2 - 0.12, minZ: sz - il.s.x / 2 + 0.12, maxZ: sz + il.s.x / 2 - 0.12, y: il.s.y }); });
+          [iz].forEach(function(sz){ kitchen.surfaces.push({ minX: ix - il.s.z / 2 + 0.12, maxX: ix + il.s.z / 2 - 0.12, minZ: sz - il.s.x / 2 + 0.12, maxZ: sz + il.s.x / 2 - 0.12, y: il.s.y }); });
           kitchen.bowlsAt = new THREE.Vector3(ix + 0.3, il.s.y, iz + 0.14);
           if (bl){ var bz = iz - il.s.x * 0.2; bl.h.position.set(ix, surfaceY(il.h, ix, bz), bz); bl.h.rotation.y = 0.6; scene.add(bl.h);
             kitchen.board = { obj: bl.h, pos: new THREE.Vector3(ix, il.s.y, bz) }; }   // the chopping block: the cutting station (restaurant.js)
-          if (cd){ var cz2 = iz + il.s.x * 0.27, cx2 = ix + 0.05; cd.h.position.set(cx2, surfaceY(il.h, cx2, cz2), cz2); cd.h.rotation.y = -Math.PI / 2; scene.add(cd.h); kitchen.taken.push({ x: cx2, z: cz2 - 0.2, r: 0.3 }, { x: cx2, z: cz2 + 0.2, r: 0.3 }); }
-          // a second prep table further toward the +Z wall, with the stock pot set on it
-          var i2 = copy(il), jz = 4.2;
-          i2.h.position.set(ix, 0, jz); i2.h.rotation.y = Math.PI / 2; scene.add(i2.h);
-          var i2box = addBox(ix, jz, il.s.z, il.s.x, il.s.y);
-          kitchen.ragAt = new THREE.Vector3(6.72, il.s.y, 4.22);   // (the cleaning cloth's place: between the block and the stock pot)
-          if (bl){ var b2 = copy(bl), bz2 = jz + il.s.x * 0.22; b2.h.position.set(ix, surfaceY(i2.h, ix, bz2), bz2); b2.h.rotation.y = -0.4; scene.add(b2.h); kitchen.taken.push({ x: ix, z: bz2, r: 0.36 }); }
-          if (sp){ var p2 = copy(sp), pz2 = jz - il.s.x * 0.22; p2.h.position.set(ix, surfaceY(i2.h, ix, pz2), pz2); p2.h.rotation.y = 2.2; scene.add(p2.h); kitchen.taken.push({ x: ix, z: pz2, r: 0.5 }); }
-          // the second table can be moved (held mouse button, as the decor's big things): its block and stock
-          // pot go with it, and so do its work surface and the places they take on it
-          var i2surf = kitchen.surfaces[kitchen.surfaces.length - 1];
-          var on2 = [];   // (what stands on it: { h, taken })
-          i2.h.updateMatrixWorld(true);
-          var ragLocal = i2.h.worldToLocal(kitchen.ragAt.clone()), ragTmp = new THREE.Vector3(), ragEuler = new THREE.Euler(), yawOf = function(){ return ragEuler.setFromQuaternion(i2.h.quaternion, 'YXZ').y; }, ragYaw0 = yawOf();
-          // (the cloth's place follows the table, also while it is carried: true when it moved)
-          kitchen.ragFollow = function(){ var p = i2.h.localToWorld(ragTmp.copy(ragLocal)); kitchen.ragTurn = yawOf() - ragYaw0; if (p.distanceToSquared(kitchen.ragAt) < 1e-6) return false; kitchen.ragAt.copy(p); return true; };
-          if (bl && b2){ i2.h.attach(b2.h); on2.push({ h: b2.h, taken: kitchen.taken[kitchen.taken.length - (sp ? 2 : 1)] }); }
-          if (sp && p2){ i2.h.attach(p2.h); on2.push({ h: p2.h, taken: kitchen.taken[kitchen.taken.length - 1] }); }
-          if (i2box && decor && decor.movables) decor.movables.push({ key: 'k_island2', name: 'prep table', holder: i2.h, box: i2box, big: true, boxOff: { x: 0, z: 0 },
-            half: { x: (i2box.maxX - i2box.minX) / 2, z: (i2box.maxZ - i2box.minZ) / 2, yaw: i2.h.rotation.y }, quarter: true,
-            canMove: function(){ return !(kitchen.surfaceBusy && kitchen.surfaceBusy(i2surf)); },   // (nothing of the chef's lying on it)
-            onPut: function(){
-              var p = i2.h.position, turned = Math.abs(Math.sin(i2.h.rotation.y - Math.PI / 2)) > 0.7, hx = (turned ? il.s.x : il.s.z) / 2, hz = (turned ? il.s.z : il.s.x) / 2;
-              i2surf.minX = p.x - hx + 0.12; i2surf.maxX = p.x + hx - 0.12; i2surf.minZ = p.z - hz + 0.12; i2surf.maxZ = p.z + hz - 0.12;
-              i2.h.updateMatrixWorld(true);
-              on2.forEach(function(o){ if (!o.taken) return; var w = o.h.getWorldPosition(new THREE.Vector3()); o.taken.x = w.x; o.taken.z = w.z; });
-              kitchen.ragFollow(); kitchen.homesMoved = true;   // (restaurant.js puts the cloth there again)
-            } });
+          kitchen.ragAt = new THREE.Vector3(ix - 0.1, il.s.y, iz + il.s.x * 0.3);   // (the cleaning cloth's place: at the table's other end from the block)
         }
         // paper lanterns hanging from the long beam, each with its own warm light
         if (ln){
