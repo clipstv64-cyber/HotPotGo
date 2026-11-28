@@ -603,7 +603,7 @@
                                                                                     chairs: s.chairs.map(function(c){ var sp = chairSpots[c.k]; return { k: c.k, x: sp.x, z: sp.z, rot: sp.rot, obj: c.obj, boxes: c.boxes, size: sp.size, off: c.off, rot0: c.rot0, at: sp.table === s.info }; }), boxes: [s.box].concat(s.chairs.reduce(function(a, c){ return a.concat(c.boxes); }, [])) }; }); },
                     move: moveTableSet, moveChair: moveChair, preview: previewTable, unpreview: unpreviewTable, halfAlong: halfAlong, edgeAlong: edgeAlong,
                     places: function(ti, x, z, rot){ return tableSets[ti] ? tablePlaces(tableSets[ti], x, z, rot) : []; },
-                    usable: chairRoom, count: function(kind){ return kind === 'table' ? tableSets.length : chairSpots.length; },
+                    usable: chairRoom, count: function(kind){ return kind === 'table' ? tableSets.length : kind === 'lamp' ? (decor && decor.lampCount ? decor.lampCount() : 0) : chairSpots.length; },
                     // every chair (wherever it stands now), and the table each is at (-1: none)
                     chairs: function(){ return chairSpots.map(function(sp, k){ var c = chairOf(k), ti = -1; tableSets.forEach(function(s, i){ if (s.info === sp.table) ti = i; }); return { k: k, x: sp.x, z: sp.z, rot: sp.rot, obj: c && c.obj, boxes: c && c.boxes, size: sp.size, table: ti }; }); } },
           showBought: function(key, on){ if (key === 'dishwasher') showWasher(on); else if (decor && decor.showBought) decor.showBought(key, on); },
@@ -616,7 +616,7 @@
           surfaces: surfaces, panelShown: function(p){ return panelShown(p); }, squareShown: function(q){ return squareShown(q); },
           wallHeight: WALL_HEIGHT,
           // a table's or chair's look (1 junk .. 5 luxury), and a picture of a look for the tablet
-          furnLook: setFurnLook, furnPic: furnPic,
+          furnLook: setFurnLook, furnPic: furnPic, lampFirst: function(i){ return decor && decor.lampFirst ? decor.lampFirst(i) : null; },
           // the kitchen's far end: the wall across it goes, the rest of the kitchen is there (or back again)
           openKitchenEnd: function(open){
             if (!kitchenEnd || !!open === kitchenOpen) return; kitchenOpen = !!open;
@@ -1170,6 +1170,7 @@
       holder.userData.tier = tier;
     }
     function setFurnLook(kind, i, tier){
+      if (kind === 'lamp'){ if (decor && decor.lampLook) decor.lampLook(i, tier); return; }   // (the lamps: decor.js)
       furnWant[kind][i] = tier;
       if (tier === 2 || !FURN_TIER_URL[kind][tier]){ showFurnTier(kind, i, 2); return; }
       var tp = furnTpl[kind][tier];

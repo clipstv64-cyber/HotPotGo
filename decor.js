@@ -135,15 +135,32 @@
 
     // ---------- ceiling: lamps over the tables (with their light), ceiling fan ----
     var tableLamps = [];   // per table: its lamp and light (they go along when the table is moved)
-    [[-7.5, -7, 'lamp_enamel'], [-7.5, -2.33, 'lamp_tiffany'], [-7.5, 2.33, 'lamp_drum'], [-7.5, 7, 'lamp_enamel']].forEach(function(p, i){
-      var lamp = place(p[2], { w: p[2] === 'lamp_tiffany' ? 0.55 : 0.48 }, null, p[0], H, p[1], i * 0.7, { anchor: 'top', done: function(h, s){
-        h.traverse(function(m){ if (m.isMesh && m.material){ m.material = m.material.clone(); m.material.emissive = new T.Color(1, 0.8, 0.55); m.material.emissiveIntensity = 0.18; if (m.material.map) m.material.emissiveMap = m.material.map; } });
+    // each table's lamp in one of five looks (restaurant.js: state.looks.lamp): step 2 is the lamp it had, the others its own model
+    var LAMP_TIERS = [null, ['lamp_t1', 0.5], null, ['lamp_t3', 0.34], ['lamp_t4', 0.46], ['lamp_t5', 0.72]];   // [model, width]
+    var lampTier = [];
+    function hangLamp(i, name, w){
+      var g = tableLamps[i][0], light = tableLamps[i][1], old = g.children.slice();
+      place(name, { w: w }, g, 0, 0, 0, 0, { anchor: 'top', done: function(h, s){
+        if (g.userData.want !== name){ g.remove(h); return; }   // (another look was asked for meanwhile)
+        old.forEach(function(o){ g.remove(o); o.traverse(function(m){ if (m.isMesh && m.userData.ownMat) m.material.dispose(); }); });   // (its own material copies, not the loaded model's)
+        h.traverse(function(m){ if (m.isMesh && m.material){ m.material = m.material.clone(); m.userData.ownMat = true; m.material.emissive = new T.Color(1, 0.8, 0.55); m.material.emissiveIntensity = 0.18; if (m.material.map) m.material.emissiveMap = m.material.map; } });
         light.position.y = H - s.y + 0.05;
       } });
+      g.userData.want = name;
+    }
+    [[-7.5, -7, 'lamp_enamel'], [-7.5, -2.33, 'lamp_tiffany'], [-7.5, 2.33, 'lamp_drum'], [-7.5, 7, 'lamp_enamel']].forEach(function(p, i){
+      var lamp = new T.Group(); lamp.position.set(p[0], H, p[1]); lamp.rotation.y = i * 0.7; lamp.userData.first = [p[2], p[2] === 'lamp_tiffany' ? 0.55 : 0.48]; root.add(lamp);
       var light = new T.PointLight(0xffc98a, 0.95, 6.5, 2);
       light.position.set(p[0], H - 0.6, p[1]); root.add(light);
       tableLamps[i] = [lamp, light];
+      lampTier[i] = 2; hangLamp(i, p[2], lamp.userData.first[1]);
     });
+    function lampLook(i, tier){
+      if (!tableLamps[i] || lampTier[i] === tier) return;
+      lampTier[i] = tier;
+      var t = LAMP_TIERS[tier] || tableLamps[i][0].userData.first;
+      hangLamp(i, t[0], t[1]);
+    }
     var tableMoves = [];   // per table: how far it was moved (dx, dz): the candles bought later go there too
     function tableMoved(i, dx, dz){
       (tableLamps[i] || []).forEach(function(o){ o.position.x += dx; o.position.z += dz; });
@@ -405,6 +422,8 @@
       });
     }
     return { dressTable: dressTable, showBought: showBought, movables: movables, tableMoved: tableMoved, place: place,
+             lampLook: lampLook, lampCount: function(){ return tableLamps.length; },   // (a table's lamp in a look 1 .. 5)
+             lampFirst: function(i){ return tableLamps[i] ? tableLamps[i][0].userData.first[0] : null; },   // (the model of its first look)
              // (the bought candles' group, the bought plants: their things are moved as in the room)
              // the skirting board along the part of the left wall that opens when the dining room is enlarged
              openLeftWall: function(open){ if (leftSkirt) leftSkirt.visible = !open; }, update: update, root: root, entrance: entrance, office: office };
