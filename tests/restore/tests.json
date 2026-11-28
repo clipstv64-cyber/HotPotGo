@@ -17,7 +17,7 @@
  {
   "id": "RS-1.3 Tablet: Möbel kaufen → sofort platzieren (Ghost nach Schließen)",
   "view": "__hotpotView(-3,0,0,0)",
-  "body": "R.debugMoney(2000); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); var said=R.debugTabletDo('furniture:sofa'); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); RUN(0.3); var g=R.debugGhost(); res(ID, !!said && said[1]==='ok' && g, {said:said, ghost:g}); R.debugLetGo && 0;"
+  "body": "R.debugXp(400); R.debugMoney(2000); R.debugAct('learn','amb2'); R.debugAct('learn','amb3'); R.debugMoney(2000); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); var said=R.debugTabletDo('furniture:sofa'); window.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab'})); RUN(0.3); var g=R.debugGhost(); res(ID, !!said && said[1]==='ok' && g, {said:said, ghost:g}); R.debugLetGo && 0;"
  },
  {
   "id": "RS-1.4 Tablet: Farbe kaufen → Eimer steht sofort vor dem Koch",

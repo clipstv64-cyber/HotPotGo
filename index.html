@@ -288,6 +288,7 @@
   var extensionWall = null;   // the stretch of wall that stands there until then: { mesh, box }
   var extension = null;       // the extension: { group, boxes: [...] }
   var extensionOpen = false;
+  var kitchenEnd = null, kitchenOpen = false;   // the kitchen's far end: { wall (meshes), box, more (the meshes behind it) }
   var mapBounds = { x0: -GROUND_HALF, x1: BACKROOMS.x1, z0: BACKROOMS.z1, z1: GROUND_HALF };   // the outer edge of the map for gameplay.js (it grows with the extension)
 
   // Ground speed is derived from the walk cycle so the planted foot doesn't
@@ -614,6 +615,15 @@
           // the walls' panels and the floor's squares, painted / laid by the chef
           surfaces: surfaces, panelShown: function(p){ return panelShown(p); }, squareShown: function(q){ return squareShown(q); },
           wallHeight: WALL_HEIGHT,
+          // the kitchen's far end: the wall across it goes, the rest of the kitchen is there (or back again)
+          openKitchenEnd: function(open){
+            if (!kitchenEnd || !!open === kitchenOpen) return; kitchenOpen = !!open;
+            kitchenEnd.wall.forEach(function(m){ m.visible = !open; });
+            kitchenEnd.more.forEach(function(m){ m.visible = !!open; });
+            if (open) removeBox(kitchenEnd.box); else { obstacles.push(kitchenEnd.box); if (model && model.position.x > 3.9 && model.position.z > 5.3){ model.position.z = 4.8; } }
+            surfaces.panels.forEach(function(p){ if (p.mesh.userData.painted) p.mesh.visible = panelShown(p); if (p.pieces) p.pieces.visible = panelShown(p); });
+            surfaces.squares.forEach(function(q){ if (q.mesh.userData.laid) q.mesh.visible = squareShown(q); if (q.pieces) q.pieces.visible = squareShown(q); });
+          },
           openExtension: function(open){
             if (!!open === extensionOpen) return; extensionOpen = !!open;
             var E = EXTENSION;
@@ -890,8 +900,15 @@
           kWallStrip(p[1] - p[0], p[2], p[3], p[0], function(m, cy){ m.position.set((p[0] + p[1]) / 2, cy, -10 + o); });
         });
       })();
-      kWallStrip(len, 0, WALL_HEIGHT, KX0, function(m, cy){ m.position.set(cx, cy, KZ1 - o); m.rotation.y = Math.PI; });   // (the wall across the far end)
-      addBox(cx, KZ1 + 0.05, len + 0.2, 0.1, WALL_HEIGHT);
+      // the wall across the far end; behind it the rest of the kitchen, shown once it is built out (openKitchenEnd)
+      kitchenEnd = { wall: [], box: addBox(cx, KZ1 + 0.05, len + 0.2, 0.1, WALL_HEIGHT), more: [] };
+      kWallStrip(len, 0, WALL_HEIGHT, KX0, function(m, cy){ m.position.set(cx, cy, KZ1 - o); m.rotation.y = Math.PI; kitchenEnd.wall.push(m); });
+      var far = 10 - KZ1, fcz = (KZ1 + 10) / 2;
+      var fl2 = kPlane(len, far, M.floor, 1.6, KX0, KZ1); fl2.rotation.x = -Math.PI / 2; fl2.position.set(cx, o, fcz); kitchenEnd.more.push(fl2);
+      kWallStrip(far, 0, WALL_HEIGHT, KZ1, function(m, cy){ m.position.set(10 - o, cy, fcz); m.rotation.y = -Math.PI / 2; kitchenEnd.more.push(m); });
+      kWallStrip(len, 0, WALL_HEIGHT, KX0, function(m, cy){ m.position.set(cx, cy, 10 - o); m.rotation.y = Math.PI; kitchenEnd.more.push(m); });
+      kWallStrip(far, 0, WALL_HEIGHT, KZ1, function(m, cy){ m.position.set(KX0 + o, cy, fcz); m.rotation.y = Math.PI / 2; kitchenEnd.more.push(m); });
+      kitchenEnd.more.forEach(function(m){ m.visible = false; });
       // the kitchen side of the partition (around the door; the bar fills the opening)
       var D = PARTITION.door, px = KX0 + o;
       function part(a, b, y0, y1){
@@ -3829,12 +3846,13 @@
     // the kitchen (behind the bar) and the storeroom: painted, tiled and laid the same way
     var KX = PARTITION.x + PARTITION.thickness / 2, KZ1 = 5.8;   // (KZ1: the kitchen's far end, as in the kitchen's own building)
     wallRun('kit-back-a', 'x', -10, KX, 6, 1, 'kitchen'); wallRun('kit-back-b', 'x', -10, 7.2, 10, 1, 'kitchen');
-    wallRun('kit-front', 'x', KZ1, KX, 10, -1, 'kitchen'); wallRun('kit-side', 'z', 10, -10, KZ1, -1, 'kitchen');
+    wallRun('kit-front', 'x', KZ1, KX, 10, -1, 'kitEnd'); wallRun('kit-side', 'z', 10, -10, KZ1, -1, 'kitchen');
+    wallRun('kit-front2', 'x', 10, KX, 10, -1, 'kitExt'); wallRun('kit-side2', 'z', 10, KZ1, 10, -1, 'kitExt'); wallRun('kit-bar-c', 'z', KX, KZ1, 10, 1, 'kitExt');   // (once the far end is built out)
     wallRun('kit-bar-a', 'z', KX, -10, -8.6, 1, 'kitchen'); wallRun('kit-bar-b', 'z', KX, -7.2, -5.8, 1, 'kitchen');
     wallRun('store-left', 'z', 6.56, -16.14, -12.26, 1, 'store'); wallRun('store-right', 'z', 9.24, -16.14, -12.26, -1, 'store');
     wallRun('store-back', 'x', -16.14, 6.56, 9.24, 1, 'store'); wallRun('store-front-a', 'x', -12.26, 6.56, 7.4, -1, 'store'); wallRun('store-front-b', 'x', -12.26, 8.4, 9.24, -1, 'store');
     floorRun('room', -10, X1, -10, 10, 6, 8, 'main');
-    floorRun('kitchen', KX, 10, -10, KZ1, 3, 6, 'kitchen');
+    floorRun('kitchen', KX, 10, -10, KZ1, 3, 6, 'kitchen'); floorRun('kitchen2', KX, 10, KZ1, 10, 3, 2, 'kitExt');
     floorRun('store', 6.56, 9.24, -16.14, -12.26, 2, 2, 'store');
     floorRun('ext', E.x0, E.x1, E.z0, E.z1, 2, 3, 'ext');
     // a panel's paint / a square's flooring as it is (null: the plaster / the old tiles)
@@ -3895,8 +3913,8 @@
       g.visible = squareShown(q);
     };
   }
-  function panelShown(p){ return p.area === 'main' || p.area === 'kitchen' || p.area === 'store' || (p.area === 'left' ? !extensionOpen : extensionOpen); }
-  function squareShown(q){ return q.area === 'main' || q.area === 'kitchen' || q.area === 'store' || extensionOpen; }
+  function panelShown(p){ return p.area === 'main' || p.area === 'kitchen' || p.area === 'store' || (p.area === 'kitEnd' ? !kitchenOpen : p.area === 'kitExt' ? kitchenOpen : (p.area === 'left' ? !extensionOpen : extensionOpen)); }
+  function squareShown(q){ return q.area === 'main' || q.area === 'kitchen' || q.area === 'store' || (q.area === 'kitExt' ? kitchenOpen : extensionOpen); }
 
   function animate(){
     requestAnimationFrame(animate);
