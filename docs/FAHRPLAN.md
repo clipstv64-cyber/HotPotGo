@@ -96,7 +96,7 @@ Beim Start erscheint der Titelbildschirm (Bild und Musik „Order Up!“ von der
 
 ## Küche mit dem Nötigsten (28.11.2026)
 
-Auf Wunsch beginnt man nur mit dem, was man zum Kochen braucht: Herd mit Haube, Kühlschrank, Spüle, ein Arbeitstisch mit Hackbrett (darauf die sauberen Schüsseln und das Putztuch), die Gemüsekisten, das Regal für Krug und Streuer und das Rezept. Weggefallen sind die beiden Seitentheken mit der Hängeleiste, die Gläser- und Gemüseregale, das Regal über der Spüle, der Gewürzständer und der zweite Arbeitstisch mit Hackbrett und Suppentopf. Herd und Spüle stehen, wo sie standen.
+Auf Wunsch beginnt man nur mit dem, was man zum Kochen braucht: Herd mit Haube, Kühlschrank, Spüle, ein Arbeitstisch mit Hackbrett (darauf die sauberen Schüsseln und das Putztuch), die Gemüsekisten, das Regal für Krug und Streuer und das Rezept. Weggefallen sind die beiden Seitentheken mit der Hängeleiste, die Gläser- und Gemüseregale, das Regal über der Spüle, der Gewürzständer und der zweite Arbeitstisch mit Hackbrett und Suppentopf. Herd und Spüle stehen, wo sie standen. Die Küche ist an ihrer leeren Seite kleiner: eine Wand quer an der Stelle, wo die Theke endet (etwa 4 m kürzer); die Spülmaschine steht in der neuen Ecke.
 
 ## Tablet im neuen Look (28.11.2026)
 

@@ -5451,6 +5451,7 @@
       shown.carry = null; shown.money = null; shown.hud = null; shown.phase = undefined; shown.told = true;
       if (play.setStains) play.setStains(d.stains);
       pendingChef = d.chef && num(d.chef.x) && num(d.chef.z) ? d.chef : null;
+      if (pendingChef && pendingChef.x > 3.9 && pendingChef.x < 10.2 && pendingChef.z > 5.3){ pendingChef.z = 4.8; }   // (the kitchen is smaller now: in front of its far wall)
     }
     // the pause card: the game stands still behind it (as behind the start card)
     var pauseEl = null, pauseAt = 0, leaving = false;   // (leaving: saved already, the page goes back to the title screen)

@@ -844,6 +844,7 @@
     var KX0 = PARTITION.x + PARTITION.thickness / 2;   // kitchen side of the partition
     var KTILE_TOP = 2.8;                               // tiles up to here, dark planks above
     var KBEAM_Y = WALL_HEIGHT - 0.32 - 0.32;           // underside of the long beam the lanterns hang from
+    var KZ1 = 5.8;                                     // the kitchen's far end: a wall across it where the bar's partition ends
     var kMats = null;
     function kitchenMats(){
       if (kMats) return kMats;
@@ -876,12 +877,12 @@
       });
     }
     function kitchenSurfaces(){
-      var M = kitchenMats(), len = 10 - KX0, cx = (KX0 + 10) / 2, o = 0.004;
-      var fl = kPlane(len, 20, M.floor, 1.6, KX0, -10);
-      fl.rotation.x = -Math.PI / 2; fl.position.set(cx, o, 0);
-      var ce = kPlane(len, 20, M.wood, 2.0, KX0, -10);
-      ce.rotation.x = Math.PI / 2; ce.position.set(cx, WALL_HEIGHT - o, 0);
-      kWallStrip(20, 0, WALL_HEIGHT, -10, function(m, cy){ m.position.set(10 - o, cy, 0); m.rotation.y = -Math.PI / 2; });
+      var M = kitchenMats(), len = 10 - KX0, cx = (KX0 + 10) / 2, o = 0.004, deep = KZ1 + 10, cz = (KZ1 - 10) / 2;
+      var fl = kPlane(len, deep, M.floor, 1.6, KX0, -10);
+      fl.rotation.x = -Math.PI / 2; fl.position.set(cx, o, cz);
+      var ce = kPlane(len, deep, M.wood, 2.0, KX0, -10);
+      ce.rotation.x = Math.PI / 2; ce.position.set(cx, WALL_HEIGHT - o, cz);
+      kWallStrip(deep, 0, WALL_HEIGHT, -10, function(m, cy){ m.position.set(10 - o, cy, cz); m.rotation.y = -Math.PI / 2; });
       // back wall of the kitchen with the doorway to the back rooms
       (function(){
         var BD = BACKROOMS.door, d0 = BD.x - BD.w / 2, d1 = BD.x + BD.w / 2;
@@ -889,13 +890,15 @@
           kWallStrip(p[1] - p[0], p[2], p[3], p[0], function(m, cy){ m.position.set((p[0] + p[1]) / 2, cy, -10 + o); });
         });
       })();
-      kWallStrip(len, 0, WALL_HEIGHT, KX0, function(m, cy){ m.position.set(cx, cy, 10 - o); m.rotation.y = Math.PI; });
+      kWallStrip(len, 0, WALL_HEIGHT, KX0, function(m, cy){ m.position.set(cx, cy, KZ1 - o); m.rotation.y = Math.PI; });   // (the wall across the far end)
+      addBox(cx, KZ1 + 0.05, len + 0.2, 0.1, WALL_HEIGHT);
       // the kitchen side of the partition (around the door; the bar fills the opening)
       var D = PARTITION.door, px = KX0 + o;
       function part(a, b, y0, y1){
         kWallStrip(b - a, y0, y1, a, function(m, cy){ m.position.set(px, cy, (a + b) / 2); m.rotation.y = Math.PI / 2; });
       }
       PARTITION.pieces.forEach(function(pc){
+        if (pc[0] >= KZ1 - 1e-6) return;   // (beyond the kitchen's far end)
         if (D && D.z > pc[0] && D.z < pc[1]){
           var d0 = D.z - D.w / 2, d1 = D.z + D.w / 2;
           part(pc[0], d0, 0, WALL_HEIGHT); part(d1, pc[1], 0, WALL_HEIGHT); part(d0, d1, D.h, WALL_HEIGHT);
@@ -907,8 +910,8 @@
         for (var i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * along / 2, uv.getY(i) * 0.2);
         var m = new THREE.Mesh(g, M.wood); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; scene.add(m);
       }
-      [-8, -4, 0, 4, 8].forEach(function(z){ beam(len, 0.32, 0.28, cx, WALL_HEIGHT - 0.16, z, len); });
-      beam(0.34, 0.32, 20, 7.0, WALL_HEIGHT - 0.32 - 0.16, 0, 20);
+      [-8, -4, 0, 4].forEach(function(z){ beam(len, 0.32, 0.28, cx, WALL_HEIGHT - 0.16, z, len); });
+      beam(0.34, 0.32, deep, 7.0, WALL_HEIGHT - 0.32 - 0.16, cz, deep);
     }
     // the dishwasher (bought in the shop): in the corner at the back wall, its front to the kitchen;
     // kitchen.washerAt: where the chef stands to fill it (moves with it)
@@ -921,7 +924,7 @@
         return;
       }
       if (!on || !decor || !decor.place) return;
-      var wx = 10 - 0.03, wz = 7.45;
+      var wx = 10 - 0.03, wz = KZ1 - 0.9;   // (in the corner at the far end)
       kitchen.washer = decor.place('dishwasher', { h: 1.6 }, null, wx, 0, wz, -Math.PI / 2, { back: true, cast: true, done: function(h, sz){
         var b = h.userData.box = addBox(wx - sz.z / 2, wz, sz.z, sz.x, sz.y);
         if (!h.visible) removeBox(b);
@@ -3835,14 +3838,14 @@
       }
     }
     // the kitchen (behind the bar) and the storeroom: painted, tiled and laid the same way
-    var KX = PARTITION.x + PARTITION.thickness / 2;
+    var KX = PARTITION.x + PARTITION.thickness / 2, KZ1 = 5.8;   // (KZ1: the kitchen's far end, as in the kitchen's own building)
     wallRun('kit-back-a', 'x', -10, KX, 6, 1, 'kitchen'); wallRun('kit-back-b', 'x', -10, 7.2, 10, 1, 'kitchen');
-    wallRun('kit-front', 'x', 10, KX, 10, -1, 'kitchen'); wallRun('kit-side', 'z', 10, -10, 10, -1, 'kitchen');
-    wallRun('kit-bar-a', 'z', KX, -10, -8.6, 1, 'kitchen'); wallRun('kit-bar-b', 'z', KX, -7.2, -5.8, 1, 'kitchen'); wallRun('kit-bar-c', 'z', KX, 5.8, 10, 1, 'kitchen');
+    wallRun('kit-front', 'x', KZ1, KX, 10, -1, 'kitchen'); wallRun('kit-side', 'z', 10, -10, KZ1, -1, 'kitchen');
+    wallRun('kit-bar-a', 'z', KX, -10, -8.6, 1, 'kitchen'); wallRun('kit-bar-b', 'z', KX, -7.2, -5.8, 1, 'kitchen');
     wallRun('store-left', 'z', 6.56, -16.14, -12.26, 1, 'store'); wallRun('store-right', 'z', 9.24, -16.14, -12.26, -1, 'store');
     wallRun('store-back', 'x', -16.14, 6.56, 9.24, 1, 'store'); wallRun('store-front-a', 'x', -12.26, 6.56, 7.4, -1, 'store'); wallRun('store-front-b', 'x', -12.26, 8.4, 9.24, -1, 'store');
     floorRun('room', -10, X1, -10, 10, 6, 8, 'main');
-    floorRun('kitchen', KX, 10, -10, 10, 3, 8, 'kitchen');
+    floorRun('kitchen', KX, 10, -10, KZ1, 3, 6, 'kitchen');
     floorRun('store', 6.56, 9.24, -16.14, -12.26, 2, 2, 'store');
     floorRun('ext', E.x0, E.x1, E.z0, E.z1, 2, 3, 'ext');
     // a panel's paint / a square's flooring as it is (null: the plaster / the old tiles)
