@@ -87,7 +87,7 @@
       seat: 6, sitArmOut: 0.6, sitHandAt: 0.85, sitHandUp: 0.24 },
     { name: 'nerd', url: NERD_GLB_URL, prefix: 'mixamorig', height: 2.3,
       armSpread: 6, foreIn: 3, animRate: 0.6, strideSpeed: 1.83,
-      mood: { lean: 0.22, slouch: 12, head: 14, apart: 0.06, reach: 0.08, handIn: 40, breath: 0.8, breathTime: 2.8, sway: 0.3, swaySpeed: 0.4, look: 26, lookSpeed: 0.35, nod: 6, tap: 0.008, tapSpeed: 3.2 },
+      mood: { lean: 0.22, slouch: 12, head: 14, apart: 0.1, reach: 0.15, handIn: 25, breath: 0.8, breathTime: 2.8, sway: 0.3, swaySpeed: 0.4, look: 26, lookSpeed: 0.35, nod: 6, tap: 0.008, tapSpeed: 3.2 },
       seat: 4 },
     { name: 'oldman', url: OLDMAN_GLB_URL, prefix: 'mixamorig', height: 2.2,
       skirt: { hem: 0.30, waist: 0.83, ownAtHem: 0.5, coat: { near: 0.45, far: 0.6 } },
@@ -97,7 +97,7 @@
     { name: 'glamour', url: GLAMOUR_GLB_URL, prefix: 'mixamorig', height: 2.25,
       skirt: { hem: 0.39, waist: 0.94, ownAtHem: 0.5 },
       armSpread: 6, foreIn: 3, animRate: 0.6, strideSpeed: 1.78, legSpread: 5,
-      mood: { lean: -0.03, slouch: -4, head: -5, apart: 0.1, reach: 0.2, handIn: 45, breath: 0.5, sway: 0.7, swaySpeed: 0.15, look: 18, lookSpeed: 0.09, nod: 2 },
+      mood: { lean: -0.03, slouch: -4, head: -5, apart: 0.12, reach: 0.22, handIn: 22, breath: 0.5, sway: 0.7, swaySpeed: 0.15, look: 18, lookSpeed: 0.09, nod: 2 },
       seat: 9 },
     { name: 'butcher', url: BUTCHER_GLB_URL, prefix: 'mixamorig', height: 2.4,
       armSpread: 18, foreIn: 11, animRate: 0.6, strideSpeed: 1.71, legSpread: 4, fixWaist: true,
@@ -105,7 +105,7 @@
       seat: 10, sitArmOut: 0.6, sitHandAt: 0.85, sitHandUp: 0.22 },
     { name: 'goth', url: GOTH_GLB_URL, prefix: 'mixamorig', height: 2.2,
       armSpread: 12, foreIn: 7, animRate: 0.6, strideSpeed: 1.77, fixWaist: true, legSpread: 6,
-      mood: { lean: 0.1, slouch: 10, head: 12, apart: 0.09, reach: 0.1, handIn: 35, breath: 0.6, breathTime: 3.5, sway: 0.9, swaySpeed: 0.15, look: 10, lookSpeed: 0.15, nod: 3, tap: 0.006, tapSpeed: 1.6 },
+      mood: { lean: 0.1, slouch: 10, head: 12, apart: 0.12, reach: 0.19, handIn: 22, breath: 0.6, breathTime: 3.5, sway: 0.9, swaySpeed: 0.15, look: 10, lookSpeed: 0.15, nod: 3, tap: 0.006, tapSpeed: 1.6 },
       seat: 11 }
 
   ];
@@ -2070,6 +2070,7 @@
     ch.group.position.set(0, 0, 0); ch.group.rotation.y = 0; ch.group.updateMatrixWorld(true);
     ch.restHandQ = {}; ch.restHandFrame = {};
     ['Left', 'Right'].forEach(function(sd){ ch.restHandQ[sd] = wq(findBone(ch.obj, ch.cfg.prefix, sd + 'Hand')); ch.restHandFrame[sd] = handFrame(ch, sd); });
+    ch.restFingers = { Left: fingerChains(findBone(ch.obj, ch.cfg.prefix, 'LeftHand')), Right: fingerChains(findBone(ch.obj, ch.cfg.prefix, 'RightHand')) };
     // thighs level on the seat, shins down; then let her settle the last few
     // centimetres into the cushion (or rise) so the soles meet the floor
     sitPose(ch, 0);
@@ -2328,6 +2329,50 @@
     return { finger: finger, palm: best };
   }
 
+  // the fingers of a hand: for each finger its joints from the knuckle out (not the tip's end bone), each with
+  // its turn in the rest pose; the thumb marked
+  function fingerChains(hand){
+    if (!hand) return [];
+    return hand.children.filter(function(c){ return c.isBone; }).map(function(b0){
+      var chain = [], b = b0;
+      while (b && b.children.some(function(c){ return c.isBone; })){ var nx = b.children.filter(function(c){ return c.isBone; })[0]; chain.push({ b: b, child: nx, q: b.quaternion.clone() }); b = nx; }
+      return { thumb: /thumb/i.test(b0.name), joints: chain };
+    });
+  }
+  // the fingers bent toward the palm by the given angles (radians, knuckle to tip); the thumb by its own
+  var fingerAxis = new THREE.Vector3(), fingerQ = new THREE.Quaternion(), fingerNow = new THREE.Quaternion();
+  function poseFingers(ch, side, curl, thumbCurl){
+    var chains = ch.restFingers && ch.restFingers[side], F = ch.restHandFrame && ch.restHandFrame[side];
+    if (!chains || !chains.length || !F) return;
+    var hand = findBone(ch.obj, ch.cfg.prefix, side + 'Hand');
+    fingerNow.copy(wq(hand)).multiply(ch.restHandQ[side].clone().invert());   // (how the hand is turned from its rest)
+    var fW = F.finger.clone().applyQuaternion(fingerNow), pW = F.palm.clone().applyQuaternion(fingerNow);
+    fingerAxis.crossVectors(fW, pW).normalize();   // (turning about this bends a finger toward the palm)
+    chains.forEach(function(c){
+      c.joints.forEach(function(j){ j.b.quaternion.copy(j.q); });
+      hand.updateMatrixWorld(true);
+      var bends = c.thumb ? thumbCurl : curl;
+      if (c.thumb){   // (the thumb: as it rests, bent a little)
+        c.joints.forEach(function(j, i){
+          var a = bends[Math.min(i, bends.length - 1)]; if (!a) return;
+          fingerQ.setFromAxisAngle(fingerAxis, a); setWorldQuat(j.b, fingerQ.multiply(wq(j.b)));
+        });
+        return;
+      }
+      // a finger: its first joint along the hand (its spread kept: only the bend toward or away from the palm is
+      // taken out), each next joint on in the same line, then all bent toward the palm by the given angles
+      var dir = wp(c.joints[0].child).sub(wp(c.joints[0].b)).normalize();
+      dir.addScaledVector(pW, -dir.dot(pW)).normalize();
+      if (dir.dot(fW) < 0.3) dir.copy(fW);
+      c.joints.forEach(function(j, i){
+        var a = bends[Math.min(i, bends.length - 1)] || 0;
+        dir.applyAxisAngle(fingerAxis, a);
+        aimBone(j.b, j.child, dir);
+      });
+    });
+  }
+  var FINGERS_REST = [0.16, 0.2, 0.14], THUMB_REST = [0.08, 0.1, 0.06];     // (lying on the table: relaxed, nearly straight)
+  var FINGERS_SPOON = [1.4, 1.5, 0.8], THUMB_SPOON = [0.35, 0.5, 0.3];   // (a fist round the spoon's handle)
   // where each wrist rests on the table (fixed for the person) and how the
   // hands lie: palm down, fingers forward and a little inward
   function handsOnTable(ch, spot){
@@ -2351,7 +2396,7 @@
       // turned from pointing sideways to pointing forward, a bit inward
       // fingers forward and a little inward, palm down
       var fingerT = fwd.clone().applyAxisAngle(UP_AXIS, sideSign * (mood.handIn || 20) * Math.PI / 180);
-      fingerT.y = -0.12; fingerT.normalize();
+      fingerT.y = -0.04; fingerT.normalize();
       var palmT = new THREE.Vector3(0, -1, 0);
       palmT.addScaledVector(fingerT, -palmT.dot(fingerT)).normalize();
       var F = ch.restHandFrame[side];
@@ -2432,6 +2477,7 @@
       }
       tgt.addScaledVector(h.fwd, (m.handDrift || 0.01) * ch.cfg.height * smoothNoise(t * 0.15, k * 5.0));
       reachHand(h, tgt);
+      poseFingers(ch, h.side, FINGERS_REST, THUMB_REST);
     });
   }
 
@@ -2457,6 +2503,23 @@
     var mWant = new THREE.Matrix4().makeBasis(fT, p, new THREE.Vector3().crossVectors(fT, p));
     return out.setFromRotationMatrix(mWant.multiply(mRest.transpose())).multiply(ch.restHandQ[side]);
   }
+  // across the palm toward the thumb (in the rest pose), for a hand that holds something like a spoon
+  function thumbSide(ch, side){
+    var F = ch.restHandFrame[side], s = new THREE.Vector3().crossVectors(F.finger, F.palm).normalize();
+    var ch0 = (ch.restFingers && ch.restFingers[side] || []).filter(function(c){ return c.thumb; })[0];
+    if (ch0){ var hand = findBone(ch.obj, ch.cfg.prefix, side + 'Hand'), mid = (ch.restFingers[side].filter(function(c){ return !c.thumb; })[0] || ch0).joints[0].b, tw = wp(ch0.joints[ch0.joints.length - 1].child).sub(wp(mid)), now = wq(hand).multiply(ch.restHandQ[side].clone().invert());   // (from a finger's knuckle to the thumb's tip)
+      if (s.clone().applyQuaternion(now).dot(tw) < 0) s.negate(); }
+    return s;
+  }
+  // the hand's turn for holding the spoon: the spoon along sT, the palm toward pT (fingers then across: palm x side)
+  function gripTurn(ch, side, sT, pT, sideRest, out){
+    var p = pT.clone().addScaledVector(sT, -pT.dot(sT)).normalize();
+    var F = ch.restHandFrame[side], restP = F.palm.clone().addScaledVector(F.finger, -F.palm.dot(F.finger)).normalize();
+    var restS = sideRest.clone().addScaledVector(restP, -sideRest.dot(restP)).normalize();
+    var mRest = new THREE.Matrix4().makeBasis(restS, restP, new THREE.Vector3().crossVectors(restS, restP));
+    var mWant = new THREE.Matrix4().makeBasis(sT.clone().normalize(), p, new THREE.Vector3().crossVectors(sT.clone().normalize(), p));
+    return out.setFromRotationMatrix(mWant.multiply(mRest.transpose())).multiply(ch.restHandQ[side]);
+  }
   function eatSeated(ch, delta){
     var I = ch.idle, E = ch.eat, k = ch.cfg.height / 1.75;
     if (!I || !I.head || (!ch.eatAt && !(E && E.blend > 0))){ if (E && E.spoon) E.spoon.visible = false; if (E){ E.blend = 0; E.t = 0; } return; }
@@ -2464,11 +2527,12 @@
     if (!E){   // the spoon: in his hand, along the fingers (the hand's own frame: it moves with it)
       E = ch.eat = { t: 0, blend: 0, period: EAT.period, spoon: makeSpoon(1), bowlQ: new THREE.Quaternion(), mouthQ: new THREE.Quaternion(), at: new THREE.Vector3() };
       var F = ch.restHandFrame.Right, inv = ch.restHandQ.Right.clone().invert(), sc = new THREE.Vector3(); h.hand.getWorldScale(sc);
-      var along = F.finger.clone().applyQuaternion(inv).normalize(), palmL = F.palm.clone().applyQuaternion(inv).normalize();
+      E.thumbSide = thumbSide(ch, 'Right');   // (across the palm, toward the thumb: where the spoon points out of the fist)
+      var along = F.finger.clone().applyQuaternion(inv).normalize(), palmL = F.palm.clone().applyQuaternion(inv).normalize(), sideL = E.thumbSide.clone().applyQuaternion(inv).normalize();
       scene.remove(E.spoon); h.hand.add(E.spoon);
       E.spoon.scale.setScalar(k / sc.x);
-      E.spoon.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), along);
-      E.spoon.position.copy(along).multiplyScalar(0.045 * k / sc.x).addScaledVector(palmL, 0.02 * k / sc.x);   // (from the middle of the palm, a little below it)
+      E.spoon.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), sideL);
+      E.spoon.position.copy(along).multiplyScalar(0.06 * k / sc.x).addScaledVector(palmL, 0.035 * k / sc.x).addScaledVector(sideL, -0.06 * k / sc.x);   // (in the closed fist, the handle's end out by the little finger)
     }
     // (in and out softly: the hand comes from the table and goes back to it; it stops after the spoonful it is at)
     if (ch.eatAt) E.at.copy(ch.eatAt);
@@ -2479,7 +2543,7 @@
     E.blend = Math.max(0, Math.min(1, E.blend + delta * (stopping && (u < EAT.dip || u > EAT.down) ? -2.5 : 2.5)));
     var fwd = h.fwd, right = new THREE.Vector3(1, 0, 0).applyQuaternion(ch.group.quaternion), up = UP_AXIS;
     var head = wp(I.head), REACH = 0.21 * k;   // (from the wrist to the spoon's bowl)
-    var mouth = head.clone().addScaledVector(fwd, 0.1 * k).addScaledVector(up, 0.035 * k);   // (the head bone sits where the neck meets the head: the lips a little above and in front)
+    var mouth = head.clone().addScaledVector(fwd, 0.1 * k).addScaledVector(up, -0.01 * k);   // (the head bone sits where the neck meets the head: the lips a little above and in front)
     var inBowl = E.at.clone().addScaledVector(up, 0.04 * k);
     // where the wrist is: the spoon's length away from the bowl / the mouth, out to his right side
     var fromBowl = fwd.clone().multiplyScalar(-0.55).addScaledVector(up, 0.75).addScaledVector(h.right, 0.35).normalize();
@@ -2494,12 +2558,13 @@
     var tgt = atBowl.clone().lerp(atMouth, w).addScaledVector(up, Math.sin(w * Math.PI) * 0.05 * k);   // (a little arc on the way)
     if (u < EAT.dip) tgt.addScaledVector(h.right, 0.02 * k * Math.sin(u / EAT.dip * Math.PI * 2)).addScaledVector(up, -0.025 * k * Math.sin(u / EAT.dip * Math.PI));   // (scooping)
     // the hand points the spoon: into the bowl (palm up), then at the mouth (palm up)
-    var thumbUp = up.clone().addScaledVector(h.right, -0.8).normalize();   // (palm in and up: the thumb on top, as a spoon is held)
-    handTurn(ch, 'Right', fromBowl.clone().negate(), up, E.bowlQ);
-    handTurn(ch, 'Right', fromMouth.clone().negate(), thumbUp, E.mouthQ);
+    var palmIn = up.clone().multiplyScalar(-0.25).addScaledVector(h.right, -1).addScaledVector(fwd, -0.2).normalize();   // (the palm toward his middle and a little up: the thumb on top)
+    gripTurn(ch, 'Right', fromBowl.clone().negate(), palmIn, E.thumbSide, E.bowlQ);
+    gripTurn(ch, 'Right', fromMouth.clone().negate(), palmIn, E.thumbSide, E.mouthQ);
     var b = ease(E.blend), keep = h.handQ;
     h.handQ = keep.clone().slerp(E.bowlQ.clone().slerp(E.mouthQ, w), b);
     reachHand(h, h.target.clone().lerp(tgt, b)); h.handQ = keep;
+    poseFingers(ch, 'Right', FINGERS_REST.map(function(x, i){ return x + (FINGERS_SPOON[i] - x) * b; }), THUMB_REST.map(function(x, i){ return x + (THUMB_SPOON[i] - x) * b; }));
     w *= b;
     // the head bows to meet the spoon
     if (w > 0.6){ eatQ.setFromAxisAngle(right, (w - 0.6) / 0.4 * 9 * Math.PI / 180); setWorldQuat(I.head, eatQ.multiply(wq(I.head))); }
