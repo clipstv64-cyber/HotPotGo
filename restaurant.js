@@ -2177,6 +2177,24 @@
       return ctx.boxFree ? ctx.boxFree(x - fp.hx, x + fp.hx, z - fp.hz, z + fp.hz) : true;
     }
     var aimDir2 = V(), aimFrom2 = V();
+    // the stove's pipe: from the stump on its top up to the ceiling, with a collar where it goes through
+    var pipeMat = null;
+    function stovePipe(ms){
+      if (!pipeMat) pipeMat = new T.MeshStandardMaterial({ color: new T.Color(0x2f2722).convertSRGBToLinear(), roughness: 0.62, metalness: 0.35 });
+      var g = new T.Group(), r = ms.x * 0.095, y0 = ms.y - 0.03, top = (ctx.wallHeight || 4) - 0.01, zOff = -ms.z * 0.025;
+      var pipe = new T.Mesh(new T.CylinderGeometry(r, r, top - y0, 18, 1, true), pipeMat);
+      pipe.position.set(0, (y0 + top) / 2, zOff);
+      var collar = new T.Mesh(new T.CylinderGeometry(r * 1.9, r * 1.9, 0.05, 24), pipeMat);
+      collar.position.set(0, top - 0.025, zOff);
+      [0.3, 0.7].forEach(function(u){   // (two rings along it, where its pieces meet)
+        var ring = new T.Mesh(new T.CylinderGeometry(r * 1.12, r * 1.12, 0.035, 18), pipeMat);
+        ring.position.set(0, y0 + (top - y0) * u, zOff); g.add(ring);
+      });
+      g.add(pipe); g.add(collar);
+      g.traverse(function(o){ if (o.isMesh){ o.castShadow = true; o.receiveShadow = true; } });
+      return g;
+    }
+    var eatAtV = new T.Vector3();   // (where a guest's bowl is, for the spoon)
     var fireGlow = null;
     function fireGlowMat(){   // a soft warm disc, drawn once
       if (fireGlow) return fireGlow;
@@ -2223,6 +2241,7 @@
           var ms = MODELS.woodstove.size, glow = new T.Sprite(fireGlowMat().clone());
           glow.scale.set(ms.x * 0.75, ms.x * 0.75, 1); glow.position.set(0, ms.y * 0.42, ms.z * 0.5 + 0.03); glow.renderOrder = 4;
           obj.add(glow); furnObjs[f.id].fire = glow; furnObjs[f.id].seed = Math.random() * 10;
+          obj.add(stovePipe(ms));   // (its pipe goes up through the ceiling)
         }
       });
       Object.keys(furnObjs).forEach(function(id){   // (the fire is never still)
@@ -4249,6 +4268,7 @@
         if (g.phase !== 'away' && !num(g.seat) && v.info.seat) g.seat = v.info.seat();   // (an older game: the chair he always had)
         if (g.phase === 'coming'){ if (where === 'away'){ if (v.info.sitAt && !v.info.sitAt(g.seat)) g.seat = v.info.seat(); v.info.come(); } else if (where === 'seated') act('seated', g.id); }
         if (g.phase === 'leaving'){ if (where === 'seated') v.info.leave(); else if (where === 'away') act('left', g.id); }
+        if (v.info.eat){ var eb = g.phase === 'eating' && where === 'seated' && g.item && objs[g.item] && objs[g.item].obj.parent ? objs[g.item].obj.getWorldPosition(eatAtV) : null; v.info.eat(eb); }   // (the spoon: from this bowl)
         var show = where === 'seated' && (g.phase === 'deciding' || g.phase === 'ready' || g.phase === 'waiting' || g.phase === 'angry' || g.phase === 'eating');
         s.sp.visible = show;
         if (show){
@@ -6113,6 +6133,7 @@
       debugSlices: function(k){ var md = MODELS[k], p = md.pts, n = p.length / 3, hx = md.size.x / 2, out = []; for (var x0 = hx - 0.3; x0 < hx; x0 += 0.03){ var lo = [9, 9], hi = [-9, -9], c = 0; for (var i = 0; i < n; i++){ var x = p[i * 3]; if (x < x0 || x >= x0 + 0.03) continue; c++; lo[0] = Math.min(lo[0], p[i * 3 + 1]); hi[0] = Math.max(hi[0], p[i * 3 + 1]); lo[1] = Math.min(lo[1], p[i * 3 + 2]); hi[1] = Math.max(hi[1], p[i * 3 + 2]); } out.push([+x0.toFixed(2), c, +lo[0].toFixed(3), +hi[0].toFixed(3), +lo[1].toFixed(3), +hi[1].toFixed(3)]); } return { hx: hx, end: md.tool.end.toArray().map(function(v){ return +v.toFixed(3); }), endR: md.tool.endR, slices: out }; },
       debugPaint: function(){ return { rolling: rolling && { c: +rolling.c.toFixed(2), y: +rolling.y.toFixed(2) }, dipping: !!dipping, laying: laying && { rows: laying.rows, h: +laying.h.toFixed(2) }, partial: Object.keys(partial).map(function(k){ return k + ':' + partial[k].n + '/' + partial[k].cells.length; }), roller: state.items[state.tools.roller] }; },
       debugRules: RULES, debugRecipe: RECIPES, debugMenu: function(){ return { menu: menu(), pot: state.pot.dish, becoming: potDish(), wants: state.guests.filter(function(g){ return g.phase === 'waiting'; }).map(function(g){ return g.want; }) }; },
+      debugEating: function(id){ var v = views[id]; return v && v.info.eating ? v.info.eating() : null; },
       debugGuest: function(id){ var v = views[id]; return v ? { spot: [v.info.spot.x, v.info.spot.z], bowlAt: v.bowlAt.toArray() } : null; },
       debugPlaces: function(){
         if (!place.pot) return null;
