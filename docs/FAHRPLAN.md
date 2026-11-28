@@ -96,7 +96,7 @@ Beim Start erscheint der Titelbildschirm (Bild und Musik „Order Up!“ von der
 
 ## Tablet im neuen Look (28.11.2026)
 
-Nach dem Bild der Nutzerin: blaugrauer Hintergrund, abgerundete helle Karten, blaue Knöpfe mit Symbolen (Overview, Order, Equipment, Staff, Reviews, Design, Finances, Menu), oben Geld, Sterne und Uhrzeit. Das Tablet öffnet mit der Übersicht: der Tag (Einnahmen, Gäste, Gerichte), die Bewertung, eine To-do-Liste (Restaurant öffnen, Zutaten nachbestellen, Schüsseln spülen, aufräumen, Kellner einstellen, Küche aufrüsten; ein Klick führt zur passenden Seite) und eine dampfende Schüssel. Der Shop ist auf Equipment, Staff und Design verteilt. Der Büro-Computer behält Papier und Holz und hat die Übersicht dazubekommen. Alle Seiten scrollen.
+Nach dem Bild der Nutzerin: blaugrauer Hintergrund, abgerundete helle Karten, blaue Knöpfe mit Symbolen (Overview, Order, Equipment, Staff, Reviews, Design, Finances, Menu), oben Geld, Sterne und Uhrzeit. Das Tablet öffnet mit der Übersicht: der Tag (Einnahmen, Gäste, Gerichte), die Bewertung, eine To-do-Liste (Restaurant öffnen, Zutaten nachbestellen, Schüsseln spülen, aufräumen, Kellner einstellen, Küche aufrüsten; ein Klick führt zur passenden Seite) und eine dampfende Schüssel. Der Shop ist auf Equipment, Staff und Design verteilt. Der Büro-Computer behält Papier und Holz und hat die Übersicht dazubekommen. Auf Tablet und Computer heißt das Programm als Wortspiel „Hot Spot Go“ (Idee der Nutzerin). Alle Seiten scrollen.
 
 ## Gäste essen sichtbar (28.11.2026)
 

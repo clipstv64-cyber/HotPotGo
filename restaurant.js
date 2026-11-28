@@ -4753,11 +4753,11 @@
       pc.scrollKey = pc.page + '/' + (pc.shopCat || '');
       pcScreen.innerHTML =
         (pc.tablet ?
-          '<div class="side"><div class="logo"><i>' + ICON.hat + '</i><span>HotSpot Go<small>Tablet</small></span></div>' +
+          '<div class="side"><div class="logo"><i>' + ICON.hat + '</i><span>Hot Spot Go<small>Tablet</small></span></div>' +
           TABLET_NAV.map(function(n){ var on = n[0] === pc.page || (pc.page === 'shop' && n[0] === pc.group); return '<button class="nav' + (on ? ' on' : '') + '" data-do="page:' + n[0] + '">' + ICON[n[0]] + n[1] + '</button>'; }).join('') +
           '<span class="grow"></span><button class="nav out" data-do="close">' + ICON.close + 'Close<kbd>Tab</kbd></button></div>'
         :
-          '<div class="side"><div class="logo"><i>' + ICON.pot + '</i><span>HotSpot Go<small>Back office</small></span></div>' +
+          '<div class="side"><div class="logo"><i>' + ICON.pot + '</i><span>Hot Spot Go<small>Back office</small></span></div>' +
           '<button class="nav' + (pc.page === 'overview' ? ' on' : '') + '" data-do="page:overview">Overview</button>' +
           '<button class="nav' + (pc.page === 'supplies' ? ' on' : '') + '" data-do="page:supplies">Supplies</button>' +
           '<button class="nav' + (pc.page === 'accounts' ? ' on' : '') + '" data-do="page:accounts">Accounts</button>' +
