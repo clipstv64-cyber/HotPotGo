@@ -211,7 +211,10 @@
     look: [['amb1', 2, 0], ['amb2', 2, 1, 'amb1'], ['amb3', 2, 2, 'amb2'], ['amb4', 2, 3, 'amb3'], ['amb5', 2, 4, 'amb4'],
            ['item:coatrack', 0, 1, 'amb2'], ['item:candles', 1, 1.55, 'amb2'], ['item:plants', 3.1, 1.3, 'amb2'],
            ['item:sofa', 0, 2, 'amb3'], ['item:woodstove', 1, 2.55, 'amb3'], ['item:piano', 3.1, 2.3, 'amb3'],
-           ['item:jukebox', 1, 3.55, 'amb4'], ['item:aquarium', 3.1, 3.3, 'amb4']],
+           ['item:jukebox', 1, 3.55, 'amb4'], ['item:aquarium', 3.1, 3.3, 'amb4'],
+           // (the newer pieces hang beside a piece of the same step, so that no line runs behind another piece)
+           ['item:bookcase', 4.2, 1.75, 'item:plants'], ['item:grandclock', 4.2, 2.75, 'item:piano'], ['item:dresser', 5.3, 3.2, 'item:grandclock'],
+           ['item:gramophone', 4.2, 3.75, 'item:aquarium'], ['item:wingchair', 5.3, 4.2, 'item:gramophone'], ['item:bust', 2.6, 4.8, 'amb5']],
     kitchen: [['kit1', 1.5, 0], ['bowls', 0, 1, 'kit1'], ['cleaver', 1.5, 1, 'kit1'], ['bigfridge', 3, 1, 'kit1'], ['dishwasher', 0, 2, 'bowls'], ['stove', 1.5, 2, 'cleaver'], ['pot2', 1.5, 3, 'stove']],
     staff: [['staff1', 0.75, 0], ['waiter', 0, 1, 'staff1'], ['cleaner', 1.5, 1, 'staff1'], ['waiterFast', 0, 2, 'waiter'], ['cleanerFast', 1.5, 2, 'cleaner']],
     craft: [['craft0', 2, 0], ['craft1', 2, 1, 'craft0'], ['paintPro', 0, 2, 'craft1'], ['tilePro', 1, 2.45, 'craft1'], ['craft2', 2, 2, 'craft1'], ['floorPro', 3, 2.45, 'craft1'], ['scrubPro', 4, 2, 'craft1'], ['craft3', 2, 3, 'craft2']]
@@ -224,7 +227,8 @@
   TREES.forEach(function(t){ t.steps.forEach(function(s){ STEP[s.key] = { tree: t, step: s }; }); });
   var STARTS = { amb1: true, kit1: true, staff1: true, craft0: true };   // (owned from the start)
   // what the look's steps unlock: furniture and the room's things
-  var NEEDS_LOOK = { coatrack: 'amb2', candles: 'amb2', plants: 'amb2', sofa: 'amb3', woodstove: 'amb3', piano: 'amb3', jukebox: 'amb4', aquarium: 'amb4' };
+  var NEEDS_LOOK = { coatrack: 'amb2', candles: 'amb2', plants: 'amb2', sofa: 'amb3', woodstove: 'amb3', piano: 'amb3', jukebox: 'amb4', aquarium: 'amb4',
+                    bookcase: 'amb2', grandclock: 'amb3', dresser: 'amb3', gramophone: 'amb4', wingchair: 'amb4', bust: 'amb5' };
   // building out: the places around the restaurant and what can be built there
   var PLOTS = [
     { key: 'west', name: 'West lot', text: 'Beside the dining room, behind its left wall.', x0: -15.5, x1: -10, z0: -1, z1: 6, builds: ['bigroom'] },
@@ -240,7 +244,13 @@
     { key: 'piano',    name: 'Old piano',     price: 230, mood: 0.09, text: 'An old upright piano, a little out of tune. It makes the room feel like a real tavern.' },
     { key: 'woodstove', name: 'Wood stove',    price: 170, mood: 0.07, text: 'A cast-iron wood stove. The room looks warm and cosy.' },
     { key: 'aquarium', name: 'Fish tank',     price: 160, mood: 0.07, text: 'A fish tank on a cabinet. Guests love to watch the fish.' },
-    { key: 'coatrack', name: 'Coat rack',     price: 35,  mood: 0.02, text: 'A wooden coat rack for the guests\u2019 coats.' }
+    { key: 'coatrack', name: 'Coat rack',     price: 35,  mood: 0.02, text: 'A wooden coat rack for the guests\u2019 coats.' },
+    { key: 'bookcase', name: 'Bookcase',      price: 90,  mood: 0.04, text: 'An old bookcase full of worn books. Something to look at while the stew cooks.' },
+    { key: 'grandclock', name: 'Grandfather clock', price: 150, mood: 0.05, text: 'A tall oak clock with a brass pendulum. It ticks the evening away.' },
+    { key: 'dresser',  name: 'Kitchen dresser', price: 180, mood: 0.06, text: 'A farmhouse dresser with rows of plates and jugs, like at grandmother\u2019s.' },
+    { key: 'gramophone', name: 'Gramophone',  price: 220, mood: 0.07, text: 'An old gramophone with a brass horn. A touch of the good old days.' },
+    { key: 'wingchair', name: 'Wing chair',   price: 200, mood: 0.06, text: 'A deep green velvet wing chair. Waiting has never been so comfortable.' },
+    { key: 'bust',     name: 'Marble bust',   price: 380, mood: 0.09, text: 'A marble bust on a fluted pedestal. Pure grandeur.' }
   ];
   var FURNITURE_MAX = 4;   // pieces of one kind at most
   // the tables' and chairs' looks: the five steps of the Ambience tree, each piece brought up one step at a time
@@ -389,7 +399,13 @@
     piano:    { file: 'models/d_piano.glb', width: 1.55 },
     woodstove: { file: 'models/d_woodstove.glb', height: 1.3 },
     aquarium: { file: 'models/d_aquarium.glb', width: 1.2 },
-    coatrack: { file: 'models/d_coatrack.glb', height: 1.9 }
+    coatrack: { file: 'models/d_coatrack.glb', height: 1.9 },
+    bookcase:  { file: 'models/d_bookcase.glb', height: 2.0 },
+    grandclock: { file: 'models/d_grandclock.glb', height: 2.1 },
+    dresser:   { file: 'models/d_dresser.glb', width: 1.5 },
+    gramophone: { file: 'models/d_gramophone.glb', height: 1.35 },
+    wingchair: { file: 'models/d_wingchair.glb', height: 1.15 },
+    bust:      { file: 'models/d_bust.glb', height: 1.8, tint: [1, 0.93, 0.82] }   // (tint: the marble warmed a little, like the room)
   };
   // the furniture's finer looks (FURN_PIECE): loaded when a piece is first shown in one, fitted into the first model's size
   [['coatrack', 3], ['coatrack', 4], ['coatrack', 5], ['sofa', 4], ['sofa', 5], ['woodstove', 4], ['woodstove', 5], ['piano', 4], ['piano', 5], ['jukebox', 5], ['aquarium', 5]].forEach(function(p){
@@ -842,7 +858,7 @@
         case 'lookUp':     // a table, chair or lamp brought up one step of the Ambience tree: arg = { kind: 'table' | 'chair' | 'lamp', i (its number) }
           if (arg && arg.kind === 'piece'){   // (a bought piece of furniture: i = its id)
             var lf = furniturePiece(arg.i), lpt = lf && pieceLook(lf) + 1;
-            if (!lf || !lf.placed || lpt > 5 || !has(TREES[0].steps[lpt - 1].key) || state.money < piecePrice(lf, lpt)) return false;
+            if (!lf || !lf.placed || lpt > 5 || !MODELS[lf.key + '_t' + lpt] || !has(TREES[0].steps[lpt - 1].key) || state.money < piecePrice(lf, lpt)) return false;
             state.money -= piecePrice(lf, lpt); day.spent += piecePrice(lf, lpt); lf.look = lpt; return true;
           }
           var lk = arg && FURN_KINDS.indexOf(arg.kind) >= 0 ? arg.kind : null, li = arg && arg.i;
@@ -1485,7 +1501,7 @@
           if (fb) k = Math.min(fb.x / sx, fb.y / sy, fb.z / sz);   // (a finer look: inside the first model's box)
           al.position.set(-cx, -mn[1], -cz);   // standing on the origin
           for (i = 0; i < n; i++){ pts[i * 3] = (pts[i * 3] - cx) * k; pts[i * 3 + 1] = (pts[i * 3 + 1] - mn[1]) * k; pts[i * 3 + 2] = (pts[i * 3 + 2] - cz) * k; }
-          obj.traverse(function(m){ if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; } });
+          obj.traverse(function(m){ if (m.isMesh){ m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; if (md.tint && m.material && m.material.color) m.material.color.multiply(new T.Color(md.tint[0], md.tint[1], md.tint[2])); } });
           var sized = new T.Group(); sized.add(al); sized.scale.setScalar(k);
           var holder = new T.Group(); holder.add(sized);
           md.size = V(sx * k, sy * k, sz * k);
@@ -2482,6 +2498,26 @@
       } catch (e) { /* no sound then */ }
       say('A little tune \u2013 the old piano is a bit out of tune', 3);
     }
+    // the gramophone: a few bars of an old waltz, soft and thin, with the record's crackle under it
+    var WALTZ = [7, 11, 14, 14, 12, 11, 9, 9, 12, 11, 7], WALTZ_BEAT = 0.3;
+    function gramophoneTune(){
+      var A = sound(); if (!A || clock < pianoBusy) return;
+      var len = WALTZ.length * WALTZ_BEAT + 0.6;
+      pianoBusy = clock + len;
+      try {
+        var t0 = A.currentTime + 0.05;
+        WALTZ.forEach(function(n, i){
+          var o = A.createOscillator(), g = A.createGain(), t = t0 + i * WALTZ_BEAT;
+          o.type = 'sine'; o.frequency.value = 261.63 * Math.pow(2, n / 12);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + WALTZ_BEAT * 1.4);
+          o.connect(g); g.connect(sfxOut()); o.start(t); o.stop(t + WALTZ_BEAT * 1.5);
+        });
+        var buf = A.createBuffer(1, Math.floor(A.sampleRate * len), A.sampleRate), d = buf.getChannelData(0);
+        for (var i = 0; i < d.length; i++) d[i] = Math.random() < 0.0015 ? (Math.random() - 0.5) * 0.6 : (Math.random() - 0.5) * 0.02;   // (crackle and hiss)
+        var src = A.createBufferSource(), cg = A.createGain(); src.buffer = buf; cg.gain.value = 0.5; src.connect(cg); cg.connect(sfxOut()); src.start(t0);
+      } catch (e) { /* no sound then */ }
+      say('An old waltz crackles from the gramophone', 3);
+    }
     function syncFurniture(){
       // the pieces that are placed: one object each, with an obstacle around it
       Object.keys(furnObjs).forEach(function(id){
@@ -3247,6 +3283,7 @@
         if (!f.placed || !o) return;
         add({ pos: V(f.x, 0, f.z), reach: Math.max(footprint(f.key, f.rot).hx, footprint(f.key, f.rot).hz) + 1.1, key: 'HOLD', charge: 0.6, label: 'Move the ' + furnitureItem(f.key).name.toLowerCase(),
               use: function(){ var was = { id: f.id, x: f.x, z: f.z, rot: f.rot }; if (act('unplace', f.id)) furnWas = was; }, obj: o.obj, bias: 0.6 });
+        if (f.key === 'gramophone') add({ pos: V(f.x, 0, f.z), reach: Math.max(footprint(f.key, f.rot).hx, footprint(f.key, f.rot).hz) + 1.0, key: 'E', label: 'Play a record', use: gramophoneTune, obj: o.obj, bias: 0.6 });
         if (f.key === 'piano') add({ pos: V(f.x, 0, f.z), reach: Math.max(footprint(f.key, f.rot).hx, footprint(f.key, f.rot).hz) + 1.0, key: 'E', label: 'Play a little tune', use: pianoTune, obj: o.obj, bias: 0.6 });
       });
       // the computer in the office
@@ -4931,6 +4968,8 @@
         var fcard = '<div class="card"><p class="muted">No tables yet.</p></div>';
         if (fsel){
           var fk = fsel[0], fi = fsel[1], fpc = fk === 'piece' && furniturePiece(fi), now = tierAt(fk, fi), nx = now + 1, nstep = TREES[0].steps[nx - 1];
+          var oneLook = fpc && nstep && !MODELS[fpc.key + '_t' + nx];   // (a piece with no finer look)
+          if (oneLook) nstep = null;
           var fprice = function(t){ return fpc ? piecePrice(fpc, t) : FURN_TIERS[fk][t]; };
           var fname = function(t){ return fpc ? (FURN_PIECE_NAME[fpc.key] || {})[t] || itemName(fpc.key) : FURN_TIER_NAME[fk][t]; };
           var fpic = function(t){ var first = fk === 'lamp' && t === 2 && ctx.lampFirst && ctx.lampFirst(fi),
@@ -4940,7 +4979,7 @@
             '<div class="fpics"><figure><i>' + fpic(now) + '</i><figcaption>Now<b>' + fname(now) + '</b></figcaption></figure>' +
             (nstep ? '<span class="farrow">›</span><figure><i>' + fpic(nx) + '</i><figcaption>Next<b>' + fname(nx) + '</b></figcaption></figure>' : '') + '</div>' +
             '<div class="row"><span>Look</span><b>' + TREES[0].steps[now - 1].name + ' (' + now + ' of 5)</b></div>' +
-            (!nstep ? '<p class="ok" style="margin-top:8px">✓ The finest there is.</p>'
+            (oneLook ? '<p class="muted" style="margin-top:8px">This piece has just the one look.</p>' : !nstep ? '<p class="ok" style="margin-top:8px">✓ The finest there is.</p>'
              : !has(nstep.key) ? '<p class="sk-why">' + ICON.lock + 'Learn “' + nstep.name + '” first (Skills)</p>'
              : '<button class="primary" data-do="lookup:' + fk + ':' + fi + '"' + (state.money < fprice(nx) ? ' disabled' : '') + '>Upgrade · ' + euro(fprice(nx)) + '</button>') +
             (pc.said ? '<p class="' + pc.said[1] + '" style="margin-top:6px">' + pc.said[0] + '</p>' : '') +
