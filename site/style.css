@@ -230,6 +230,88 @@ h2 { font-size: clamp(2.3rem, 5.4vw, 4.1rem); }
 .stars { display: block; color: var(--orange); letter-spacing: 0.08em; margin-bottom: 0.4em; font-size: 1.1rem; }
 .stars i { font-style: normal; color: rgba(43, 26, 16, 0.18); }
 
+/* ---------- The whole menu: a leather-bound menu lying on the kitchen's stone floor, to leaf through */
+.bookshelf {
+  background: #3b3a35 url("img/tex/stone.webp") 0 0 / 360px;
+  padding: clamp(64px, 8vw, 104px) 0 clamp(64px, 8vw, 100px);
+  border-top: 14px solid var(--wood);
+  box-shadow: inset 0 18px 30px -12px rgba(0, 0, 0, 0.7);
+  color: var(--paper);
+}
+.bookshelf h2 { text-align: center; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.4); }
+.book-intro { text-align: center; margin: 0.8em auto 2.4em; color: #e6d6b8; font-size: 1.12rem; }
+
+.book {
+  max-width: 1040px; margin: 0 auto;
+  padding: 14px;
+  background: linear-gradient(135deg, #6a2416, #4a160c);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px rgba(255, 200, 150, 0.12), 0 30px 40px -18px rgba(0, 0, 0, 0.8);
+}
+.book-pages {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  border-radius: 3px;
+}
+.book-pages::-webkit-scrollbar { display: none; }
+.book-pages:focus-visible { outline: 3px solid var(--mustard); outline-offset: 4px; }
+.spread {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 480px;
+  color: var(--ink);
+  background: var(--paper);
+  /* (the fold in the middle of the spread) */
+  background-image: linear-gradient(90deg, transparent 47%, rgba(80, 50, 20, 0.16) 49.6%, rgba(80, 50, 20, 0.3) 50%, rgba(255, 255, 255, 0.25) 50.4%, transparent 53%);
+}
+.leaf { padding: clamp(24px, 3vw, 42px); }
+.pic { display: flex; align-items: center; justify-content: center; }
+.pic:not(.pic-props) > img {
+  width: 100%;
+  border: 8px solid #fff9ea;
+  box-shadow: 0 8px 16px -8px rgba(40, 20, 5, 0.6);
+  transform: rotate(-1.4deg);
+}
+.spread:nth-child(even) .pic:not(.pic-props) > img { transform: rotate(1.2deg); }
+.words h3 { font-size: clamp(1.7rem, 2.6vw, 2.3rem); margin-bottom: 0.55em; color: var(--tomato); }
+.words p { margin: 0 0 0.85em; font-size: 1.02rem; line-height: 1.55; }
+.facts { list-style: none; margin: 1.1em 0 0; padding: 0.8em 0 0; border-top: 2px dashed rgba(43, 26, 16, 0.25); }
+.facts li { display: flex; gap: 10px; padding: 3px 0; font-size: 0.97rem; color: var(--ink-soft); }
+.facts b { color: var(--ink); font-weight: 700; min-width: 0; }
+.facts b::after { content: ""; }
+
+/* painted things standing on the left page */
+.pic-props { position: relative; min-height: 360px; }
+.pic-props img { position: absolute; filter: drop-shadow(0 10px 8px rgba(40, 20, 5, 0.35)); }
+.pp1 { width: 44%; left: 8%;  top: 18%; transform: rotate(-18deg); }
+.pp2 { width: 30%; left: 56%; top: 12%; }
+.pp3 { width: 40%; left: 30%; top: 52%; }
+.pt1 { width: 30%; left: 4%;  top: 12%; }
+.pt2 { width: 30%; left: 36%; top: 30%; }
+.pt3 { width: 38%; left: 58%; top: 4%; }
+.pt4 { width: 34%; left: 62%; top: 56%; transform: rotate(8deg); }
+.pt5 { width: 26%; left: 10%; top: 62%; transform: rotate(-10deg); }
+.pw1 { width: 50%; left: 8%;  top: 14%; transform: rotate(-24deg); }
+.pw2 { width: 40%; left: 50%; top: 40%; transform: rotate(16deg); }
+.pw3 { width: 32%; left: 14%; top: 58%; transform: rotate(38deg); }
+
+.book-nav { display: flex; align-items: center; justify-content: center; gap: 22px; padding: 14px 0 2px; color: #f0d9c0; }
+.book-count { margin: 0; min-width: 4.5em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.turn {
+  width: 46px; height: 46px; border-radius: 50%;
+  border: 2px solid rgba(240, 217, 192, 0.6);
+  background: transparent; color: #f0d9c0;
+  font: 700 1.9rem/1 var(--serif);
+  padding-bottom: 4px;
+  cursor: pointer;
+}
+.turn:hover { background: rgba(240, 217, 192, 0.15); }
+.turn[disabled] { opacity: 0.3; cursor: default; background: transparent; }
+
 /* ---------- Shop: dark wood panelling, things with price tags */
 .shop {
   position: relative;
@@ -438,6 +520,11 @@ h2 { font-size: clamp(2.3rem, 5.4vw, 4.1rem); }
   .reserve h2 { white-space: normal; }
 }
 @media (max-width: 760px) {
+  .book { padding: 8px; }
+  .spread { grid-template-columns: 1fr; background-image: none; min-height: 0; align-content: start; }
+  .leaf { padding: 20px 20px 4px; }
+  .words { padding-top: 6px; padding-bottom: 22px; }
+  .pic-props { min-height: 220px; }
   .hero-full { display: none; }
   .hero-logo { display: block; width: min(440px, 100%); margin: 0 auto; }
   .ticket { position: relative; left: auto; top: auto; bottom: auto; width: auto; margin: -10px 20px 0; font-size: 16px; }
@@ -469,4 +556,5 @@ body > footer:not(.foot) nav { display: flex; gap: 20px; }
 @media (prefers-reduced-motion: reduce) {
   .ticket { animation: none; }
   .frame { transition: none; }
+  .book-pages { scroll-behavior: auto; }
 }

@@ -42,6 +42,48 @@
   });
 })();
 
+// The menu booklet: the pages scroll sideways (swipe, arrow keys, or the two buttons)
+(function () {
+  var book = document.querySelector('.book');
+  if (!book) return;
+  var pages = book.querySelector('.book-pages');
+  var spreads = pages.querySelectorAll('.spread');
+  var now = book.querySelector('.now'), prev = book.querySelector('.prev'), next = book.querySelector('.next');
+  book.querySelector('.all').textContent = spreads.length;
+
+  function index() { return Math.round(pages.scrollLeft / pages.clientWidth); }
+  function update() {
+    var i = index();
+    now.textContent = i + 1;
+    prev.disabled = i <= 0;
+    next.disabled = i >= spreads.length - 1;
+    for (var k = 0; k < spreads.length; k++) spreads[k].setAttribute('aria-hidden', k === i ? 'false' : 'true');
+  }
+  function go(i) {
+    i = Math.max(0, Math.min(spreads.length - 1, i));
+    pages.scrollTo({ left: i * pages.clientWidth });
+  }
+  prev.addEventListener('click', function () { go(index() - 1); });
+  next.addEventListener('click', function () { go(index() + 1); });
+  pages.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(index() + 1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(index() - 1); }
+  });
+  // (with a mouse the pages can be dragged too; fingers and touchpads scroll them natively)
+  var downX = null;
+  pages.addEventListener('pointerdown', function (e) { if (e.pointerType === 'mouse' && e.button === 0) downX = e.clientX; });
+  window.addEventListener('pointerup', function (e) {
+    if (downX === null) return;
+    var dx = e.clientX - downX; downX = null;
+    if (Math.abs(dx) > 40) go(index() + (dx < 0 ? 1 : -1));
+  });
+  pages.addEventListener('dragstart', function (e) { e.preventDefault(); });
+  var t = null;
+  pages.addEventListener('scroll', function () { clearTimeout(t); t = setTimeout(update, 60); });
+  window.addEventListener('resize', function () { go(index()); });
+  update();
+})();
+
 // The waitlist: sent to Netlify Forms without leaving the page (without JavaScript the form
 // still works and lands on thanks.html)
 (function () {
