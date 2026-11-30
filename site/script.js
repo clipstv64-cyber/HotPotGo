@@ -42,6 +42,23 @@
   });
 })();
 
+// The bar at the top: shown once the title picture is out of sight; it marks the section in view
+(function () {
+  var bar = document.querySelector('.topbar'), hero = document.querySelector('.hero');
+  if (!bar || !hero || !window.IntersectionObserver) return;
+  function place() { bar.classList.toggle('show', hero.getBoundingClientRect().bottom < 80); }
+  window.addEventListener('scroll', place, { passive: true });
+  place();
+  var links = bar.querySelectorAll('.topbar-links a:not(.topbar-cta)');
+  var spy = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      for (var i = 0; i < links.length; i++) links[i].classList.toggle('here', links[i].getAttribute('href') === '#' + e.target.id);
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  ['kitchen', 'dining', 'menu', 'shop', 'till'].forEach(function (id) { var s = document.getElementById(id); if (s) spy.observe(s); });
+})();
+
 // The menu booklet: the pages scroll sideways (swipe, arrow keys, or the two buttons)
 (function () {
   var book = document.querySelector('.book');

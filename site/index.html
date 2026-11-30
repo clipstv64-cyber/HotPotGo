@@ -10,19 +10,55 @@
   <meta property="og:image" content="https://hotpotgo.net/img/og.jpg">
   <meta property="og:url" content="https://hotpotgo.net/">
   <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#24140b">
   <link rel="canonical" href="https://hotpotgo.net/">
   <link rel="icon" href="img/icon.png">
+  <link rel="apple-touch-icon" href="img/icon.png">
   <link rel="preload" href="fonts/Fraunces.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=9">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "Hot Pot Go",
+    "url": "https://hotpotgo.net/",
+    "image": "https://hotpotgo.net/img/og.jpg",
+    "description": "A restaurant game for PC: cook every stew by hand, serve the strangest guests in town and keep a slightly odd restaurant running.",
+    "genre": ["Simulation", "Cooking"],
+    "gamePlatform": "PC",
+    "operatingSystem": "Windows",
+    "sameAs": ["https://www.instagram.com/hotpotgo.game/", "https://www.tiktok.com/@hotpotgo.net", "https://www.youtube.com/@HotPotGo"]
+  }
+  </script>
 </head>
 <body>
 
-  <header class="hero">
+  <a class="skip" href="#kitchen">Skip to the page</a>
+
+  <nav class="topbar" aria-label="Sections">
+    <a class="topbar-home" href="#top"><img src="img/icon.png" alt="" width="128" height="128"><span>Hot Pot Go</span></a>
+    <div class="topbar-links">
+      <a href="#kitchen">Kitchen</a>
+      <a href="#dining">Dining room</a>
+      <a href="#menu">The menu</a>
+      <a href="#shop">Doing it up</a>
+      <a href="#till">Release</a>
+      <a class="topbar-cta" href="#follow">Watch the kitchen</a>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
     <h1 class="sr-only">Hot Pot Go</h1>
-    <picture class="hero-art">
-      <img class="hero-full" src="img/hero.webp" alt="The grumpy chef with crossed arms in his kitchen, next to the Hot Pot Go sign" width="1672" height="941">
+    <div class="hero-art">
+      <img class="hero-full" src="img/hero.webp" alt="The grumpy chef with crossed arms in his kitchen, next to the Hot Pot Go sign" width="1672" height="941" fetchpriority="high">
       <img class="hero-logo" src="img/logo.webp" alt="" width="640" height="455">
-    </picture>
+      <span class="glow g1" aria-hidden="true"></span>
+      <span class="glow g2" aria-hidden="true"></span>
+      <span class="steam s1" aria-hidden="true"></span>
+      <span class="steam s2" aria-hidden="true"></span>
+      <span class="steam s3" aria-hidden="true"></span>
+    </div>
     <div class="ticket">
       <p class="ticket-head">A chef in a slightly odd restaurant.</p>
       <p>Cook every stew by hand, serve the strangest guests in town and keep the place running, one day at a time.</p>
@@ -32,12 +68,13 @@
 
   <main>
 
-    <section class="kitchen" aria-labelledby="kitchen-title">
+    <section class="kitchen" id="kitchen" aria-labelledby="kitchen-title">
       <div class="wrap kitchen-grid">
         <div class="kitchen-text">
-          <h2 id="kitchen-title">One pot, twenty bowls</h2>
-          <p>Nothing here cooks itself. You fetch the vegetables, cut them on the board with the mouse, pour the broth, keep stirring and season it. Even slices make a better stew; forget to stir and it burns.</p>
-          <div class="recipe">
+          <h2 id="kitchen-title">Nothing here cooks itself</h2>
+          <p>You fetch the vegetables, cut them on the board with the mouse, pour the broth, keep stirring and season it. The recipe hangs on the tiles behind the stove and ticks off what is done. Even slices make a better stew; forget to stir and it burns.</p>
+        </div>
+        <div class="recipe">
             <p class="recipe-title">Vegetable stew</p>
             <ul>
               <li>1 potato, cut into cubes</li>
@@ -48,7 +85,6 @@
               <li>Stove on, stir now and then</li>
             </ul>
             <p class="recipe-note">It is ready when it is thick.</p>
-          </div>
         </div>
         <div class="counter" aria-hidden="true">
           <img class="p-pot" src="img/props/pot.webp" alt="" width="687" height="410" loading="lazy">
@@ -62,7 +98,7 @@
       </div>
     </section>
 
-    <section class="dining" aria-labelledby="dining-title">
+    <section class="dining" id="dining" aria-labelledby="dining-title">
       <div class="wrap">
         <div class="sign">
           <h2 id="dining-title">The dining room</h2>
@@ -87,7 +123,7 @@
       </div>
     </section>
 
-    <section class="bookshelf" aria-labelledby="book-title">
+    <section class="bookshelf" id="menu" aria-labelledby="book-title">
       <div class="wrap">
         <h2 id="book-title">The whole menu</h2>
         <p class="book-intro">Everything that is in the kitchen so far, one page at a time.</p>
@@ -232,7 +268,7 @@
       </div>
     </section>
 
-    <section class="shop" aria-labelledby="shop-title">
+    <section class="shop" id="shop" aria-labelledby="shop-title">
       <img class="lamp" src="img/props/lamp.webp" alt="" width="476" height="608" aria-hidden="true">
       <div class="wrap">
         <h2 id="shop-title">Doing the place up</h2>
@@ -248,7 +284,7 @@
       </div>
     </section>
 
-    <section class="till" aria-labelledby="till-title">
+    <section class="till" id="till" aria-labelledby="till-title">
       <div class="wrap till-grid">
         <img class="register" src="img/props/register.webp" alt="" width="611" height="625" loading="lazy" aria-hidden="true">
         <div class="receipt">
@@ -276,9 +312,25 @@
   </main>
 
   <footer class="foot">
-    <p>&copy; <span id="year">2026</span> Hot Pot Go</p>
-    <nav aria-label="Social"><a href="https://www.instagram.com/hotpotgo.game/" rel="noopener">Instagram</a><a href="https://www.tiktok.com/@hotpotgo.net" rel="noopener">TikTok</a><a href="https://www.youtube.com/@HotPotGo" rel="noopener">YouTube</a></nav>
-    <nav aria-label="Legal"><a href="imprint.html">Imprint</a><a href="privacy.html">Privacy</a></nav>
+    <div class="foot-brand">
+      <img src="img/logo.webp" alt="Hot Pot Go" width="640" height="455" loading="lazy">
+      <p>A chef in a slightly odd restaurant.<br>Coming to PC.</p>
+    </div>
+    <div class="foot-cols">
+      <nav aria-label="Follow">
+        <p class="foot-head">Follow</p>
+        <a href="https://www.instagram.com/hotpotgo.game/" rel="noopener">Instagram</a>
+        <a href="https://www.tiktok.com/@hotpotgo.net" rel="noopener">TikTok</a>
+        <a href="https://www.youtube.com/@HotPotGo" rel="noopener">YouTube</a>
+      </nav>
+      <nav aria-label="Contact and legal">
+        <p class="foot-head">Contact</p>
+        <a href="mailto:business@hotpotgo.net">business@hotpotgo.net</a>
+        <a href="imprint.html">Imprint</a>
+        <a href="privacy.html">Privacy</a>
+      </nav>
+    </div>
+    <p class="foot-copy">&copy; <span id="year">2026</span> Hot Pot Go</p>
   </footer>
 
   <div class="lightbox" id="lightbox" hidden>
@@ -288,6 +340,6 @@
     <button class="lb-next" type="button" aria-label="Next screenshot">&#8250;</button>
   </div>
 
-  <script src="script.js?v=6"></script>
+  <script src="script.js?v=9"></script>
 </body>
 </html>
