@@ -284,7 +284,35 @@ h2 { font-size: clamp(2.3rem, 5.4vw, 4.1rem); }
   padding: clamp(70px, 9vw, 110px) 0;
   border-top: 14px solid var(--enamel);
 }
-.till-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 40px; align-items: center; justify-items: center; }
+.till-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr); gap: 40px; align-items: center; justify-items: center; }
+
+/* Where to follow: a note pinned to the wall by the till, like the guests' reviews */
+.follow {
+  position: relative;
+  width: min(360px, 100%);
+  padding: 38px 26px 24px;
+  background: #f1e4bf;
+  box-shadow: 0 1px 0 var(--paper-edge), 0 16px 24px -12px rgba(40, 20, 5, 0.5);
+  transform: rotate(1.6deg);
+}
+.follow::before {
+  content: ""; position: absolute; top: 12px; left: 50%;
+  width: 14px; height: 14px; margin-left: -7px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #e9806a, var(--tomato) 60%, #6e2414);
+  box-shadow: 1px 2px 2px rgba(0, 0, 0, 0.4);
+}
+.follow h2 { font-size: clamp(1.8rem, 3vw, 2.3rem); }
+.follow p { margin: 0.7em 0 1em; color: var(--ink-soft); font-size: 0.98rem; line-height: 1.5; }
+.follow ul { list-style: none; margin: 0; padding: 0; }
+.follow li + li { border-top: 1px solid rgba(43, 26, 16, 0.14); }
+.follow a {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 9px 2px;
+  font-weight: 800; font-variation-settings: "opsz" 72, "SOFT" 100, "WONK" 1; font-size: 1.15rem;
+  color: var(--ink); text-decoration: none;
+}
+.follow a span { font-weight: 400; font-variation-settings: "opsz" 14; font-size: 0.95rem; color: var(--tomato); }
+.follow a:hover span, .follow a:focus-visible span { text-decoration: underline; }
 .register { width: min(320px, 100%); filter: drop-shadow(0 18px 14px rgba(40, 20, 5, 0.35)); }
 
 /* The waitlist: a "reserved" card from the dining room tables */
